@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+Closing the loop with the people who asked: releases filled in by the agent, replies that tell them what
+shipped, a count of who wants each ticket, and fixes for the agent's filing.
+
 - **Releases from triage.** The agent tags a ticket with the release a developer post names ("1.0.3
   is in testing: …"). A release you set or clear by hand is locked like type and status: the agent
   only suggests a change, and the suggestion can now carry a release. **Fill in releases** on the
@@ -94,6 +99,7 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thomassidor/feedbackkeeper/releases/tag/v0.1.0
