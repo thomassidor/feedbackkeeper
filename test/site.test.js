@@ -8,11 +8,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The page's one script: page-view counts, served by the host from the site's own address (tallykeeper), not a repo file.
+const ANALYTICS = '<script defer src="/_tk/script.js" data-outbound data-downloads></script>';
 
 test("the website builds, and everything it uses and links to exists", async () => {
   const { buildSite, OUT } = await import("../website/build.js");
   buildSite("https://feedbackkeeper.example.com/", { name: "Someone", url: "https://someone.example.com/" });
-  const html = fs.readFileSync(path.join(OUT, "index.html"), "utf8");
+  const page = fs.readFileSync(path.join(OUT, "index.html"), "utf8");
+  assert.equal(page.split(ANALYTICS).length, 2, "the analytics script is there, once");
+  const html = page.replace(ANALYTICS, "");
   const css = fs.readFileSync(path.join(OUT, "site.css"), "utf8");
 
   assert.ok(!html.includes("{{"), "every placeholder is filled");
@@ -35,7 +39,7 @@ test("the website builds, and everything it uses and links to exists", async () 
   // Nothing fetched from other sites, nothing inline (a strict CSP allows only the site's own files).
   assert.equal(/<(?:script|link|img|source|iframe)\b[^>]*\b(?:src|srcset|href)="(?:https?:)?\/\//i.test(html.replace(/<link rel="canonical"[^>]*>/, "")), false);
   assert.equal(/url\(\s*["']?(?:https?:)?\/\//.test(css), false);
-  assert.equal(/<script\b|<style\b|\sstyle="|\son\w+="/i.test(html), false, "no inline script or style");
+  assert.equal(/<script\b|<style\b|\sstyle="|\son\w+="/i.test(html), false, "no other script, and nothing inline");
   // Every picture says what it shows, except the marks beside the name.
   for (const m of html.matchAll(/<img\b[^>]*>/g)) {
     if (/src="mark/.test(m[0])) continue;

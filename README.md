@@ -89,6 +89,7 @@ A project has:
 - `id` (lowercase, never change it once there are tickets), `name`, and `prefix`, which starts its ticket ids (`ma-001`).
 - `repoUrl`, named in briefs and the triage prompt, and `repoPath`, your local checkout, where **Open in Claude Code** starts the session.
 - `about`: one sentence on what the project is, and `tags`: what to tag its tickets with. Both go into Claude's prompt. `tagLabel` is what the tags are called in the desk ("All areas").
+- `notes`: anything else Claude should know when it files this project's feedback (what users call things, what's out of scope, how you like tickets split). They're added to the end of its prompt.
 - `enabled: false` hides the project and stops its syncing; its tickets and messages are kept.
 
 Every source has an `id` (unique in its project; it's part of each message's key, so keep it), a `type`, that type's fields, and optionally `developer` (your username there: your posts count as your replies), `since` (a date: older messages are kept for context but not triaged), `name`, and `enabled: false`.
@@ -140,6 +141,7 @@ Projects and sources are in `data/settings.json` (above). How the server runs is
 - `github.token` (or the `GITHUB_TOKEN` environment variable): optional. Without it GitHub allows 60 requests an hour, enough for a few syncs; a token with read access raises that to 5,000 and reads private repos.
 - `gitlab.token` (or `GITLAB_TOKEN`): optional, but gitlab.com only shows issue comments with one; without it, GitLab sources read issues without their comments (the log says so), and the comments are read once a token is set. A personal access token with `read_api` is enough.
 - `claude.model`, `claude.batchSize` (messages per Claude call) and `claude.configDir` (see "Two Claude accounts") are defaults: the Settings page sets them over these, in `data/settings.json`. `CLAUDE_MODEL` in the environment wins over both. `claude.command` (the CLI to run) and `claude.timeoutSeconds` can only be set here, not from a browser.
+- The triage instructions, what Claude is told to do with each batch of messages, are on the Settings page's Claude card. Change them there (`{project}` becomes the project's name, `{tags}` its tags) or put the default back with **Default instructions**. They're saved as `claude.prompt` in `data/settings.json` only while they differ from the default. Each project's name, description, your usernames, its notes, the tickets and the new messages are always added around them, and the answer's shape (bug, change or feature, the statuses, the fields) is fixed by a JSON schema, so instructions can steer Claude but can't break the desk. They apply to new syncs; filed tickets stay as they are.
 - `port`: 4321 by default. `host` (or `HOST`): `127.0.0.1` by default, so only this computer can open the desk; `0.0.0.0` opens it to the network, which needs a password (below).
 - `password.hash` (or `FEEDBACKKEEPER_PASSWORD_HASH`), `hosts`: see "Other devices".
 
