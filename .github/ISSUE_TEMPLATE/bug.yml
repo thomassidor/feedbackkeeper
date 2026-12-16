@@ -1,0 +1,52 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go through the Security tab → "Report a vulnerability", not here.
+        Leave out tokens, passwords, and other people's posts you don't want public.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version in package.json, or the commit you run.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Where it runs
+      description: Operating system, Node.js version (`node -v`), and the browser if it's about the page.
+      placeholder: Windows 11, Node 22, Firefox
+  - type: dropdown
+    id: source
+    attributes:
+      label: Which source, if it's about one?
+      multiple: true
+      options:
+        - Discourse topic
+        - Discourse category or tag
+        - GitHub
+        - GitLab
+        - Pasted feedback
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: Can you show it in `npm run demo`? Then say how.
+      placeholder: |
+        1. …
+        2. …
+  - type: textarea
+    id: log
+    attributes:
+      label: The sync log or the server's output
+      render: text

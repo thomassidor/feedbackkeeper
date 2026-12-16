@@ -1,0 +1,215 @@
+<p align="center"><img src="assets/brand/mark.svg" width="72" alt=""></p>
+
+<h1 align="center">Feedbackkeeper</h1>
+
+<p align="center">Feedback from your forum threads, GitHub and GitLab, sorted by Claude into bugs, changes and new features,<br>with a brief for Claude Code one click away.</p>
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png"><img src="docs/images/desk.png" width="900" alt="The desk: a Tidewatch ticket open, with your notes for Claude Code, what users reported, the state of the thread and a suggested task; the inbox of tickets on the left"></picture></p>
+
+Feedbackkeeper is a triage desk that runs on your own computer. For each of your projects it reads where people talk about it (Discourse forum topics, categories or tags, GitHub issues, GitLab issues), keeps the original posts and images on your disk, and has the Claude CLI file every new message: a new ticket, or a reply added to the ticket it's about. You add your notes, tag releases, and hand a ticket (or a queue of them) to Claude Code with everything it needs.
+
+- **One desk for every project**, each with its own sources, tickets, releases and repo.
+- **Claude does the sorting, you decide.** A status you set by hand stays; when a later post suggests a change ("fixed in the beta!"), the ticket asks you.
+- **Briefs for Claude Code**: your notes, the summary, a suggested task with acceptance criteria, the original messages and the local paths of their screenshots. **Open in Claude Code** starts a session in the project's checkout with the brief typed in.
+- **Your data stays yours**: plain JSON files in `data/`, no account, no cloud, no dependencies to install. Triage uses your own Claude Code login.
+- **Releases**: tag tickets with a version and copy release notes grouped by kind.
+- Works in a browser on your computer, or on your phone with a password.
+
+## Try it
+
+```sh
+npm run demo         # made-up projects and feedback on http://localhost:4330
+```
+
+The demo is the real desk with three invented apps and their feedback, already triaged. **Sync** plays back a few new messages, and **Add feedback** files whatever you paste. Claude isn't asked (a stand-in answers), nothing reaches the network, and everything is thrown away when you stop it. The screenshots here are of the demo.
+
+<p align="center">
+  <img src="docs/images/releases.png" width="330" alt="The Releases page: Tidewatch 2.4.0 with two new features to do, and 2.3.0 shipped with its bug fixes and change">
+  <img src="docs/images/settings.png" width="330" alt="Settings: three projects, each with its forum, GitHub or GitLab sources">
+  <img src="docs/images/phone.png" width="140" alt="The ticket list on a phone">
+</p>
+
+## Requirements
+
+- Node.js 18 or newer
+- Claude Code installed and logged in (`claude` on your PATH)
+
+No `npm install` needed; there are no dependencies.
+
+## Run it
+
+```sh
+npm start            # opens the desk on http://localhost:4321  (on Windows: double-click start.bat)
+npm run sync         # or sync from the terminal instead of the Sync button
+```
+
+Press **Sync** in the desk. It:
+
+1. Reads every source of every project (see "Projects and sources") and caches each new post, issue and comment in `data/messages.json`. A new source is read from the start, or from its `since` date.
+2. Sends untriaged messages to `claude -p --model sonnet` in batches of 25, with tools turned off, and merges the answer into the tickets. Each project is triaged separately: Claude sees only that project's tickets, so a message can't end up on another project's ticket. A message Claude leaves out of its answer stays pending and goes out again on the next sync; after three misses it's marked triaged without a ticket, and the log names it.
+3. Downloads the images of the tickets into `data/images/`.
+
+A sync with a handful of new posts typically uses a few cents' worth of Claude at API prices. The log shows that estimate, which comes from the Claude CLI. If you're logged in with a Claude subscription, nothing is charged: the usage counts toward your plan's limits. You only pay per call if the CLI uses an API key (`ANTHROPIC_API_KEY`).
+
+**Add feedback** takes a pasted message (an email, a DM, an App Store review) or one of your own ideas for the project you pick and files it the same way.
+
+## Projects and sources
+
+Set them up on the **Settings** page (top right, or `/#settings`). A new desk opens there. **Add project** asks for the name, the repo and its local checkout, a sentence on what it is and what to tag tickets with; then paste a link to each place its feedback is (a forum topic, category or tag, a GitHub repo, a GitLab project), press **Check**, and the desk looks it up before you add it. For each source you can give your username there, choose whether to triage everything already there or only what's new from today, and (for GitHub and GitLab) only read issues with certain labels.
+
+Once a source has been read, it keeps pointing at the same place: to read somewhere else, remove it and add the new place. A removed source's tickets and messages stay, and if you add it back it carries on where it was. A project with tickets can be turned off but not deleted.
+
+It's all kept in `data/settings.json`, which you can also edit by hand while the desk is stopped (it's checked when the desk starts). An example with one project and three sources:
+
+```json
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "myapp",
+      "name": "My App",
+      "prefix": "ma",
+      "repoUrl": "https://github.com/me/myapp",
+      "repoPath": "D:\\myapp",
+      "about": "a mobile app for tracking houseplants",
+      "tags": "the screen or feature it concerns (e.g. \"Watering\", \"Reminders\", \"Sync\")",
+      "tagLabel": "areas",
+      "sources": [
+        { "id": "forum", "type": "discourse-topic", "base": "https://forum.example.com", "topicId": 1234, "developer": "me" },
+        { "id": "github", "type": "github", "repo": "me/myapp", "labels": ["bug", "enhancement"], "developer": "me" },
+        { "id": "gitlab", "type": "gitlab", "project": "me/myapp-server", "since": "2026-01-01" }
+      ]
+    }
+  ]
+}
+```
+
+A project has:
+
+- `id` (lowercase, never change it once there are tickets), `name`, and `prefix`, which starts its ticket ids (`ma-001`).
+- `repoUrl`, named in briefs and the triage prompt, and `repoPath`, your local checkout, where **Open in Claude Code** starts the session.
+- `about`: one sentence on what the project is, and `tags`: what to tag its tickets with. Both go into Claude's prompt. `tagLabel` is what the tags are called in the desk ("All areas").
+- `enabled: false` hides the project and stops its syncing; its tickets and messages are kept.
+
+Every source has an `id` (unique in its project; it's part of each message's key, so keep it), a `type`, that type's fields, and optionally `developer` (your username there: your posts count as your replies), `since` (a date: older messages are kept for context but not triaged), `name`, and `enabled: false`.
+
+| type | fields | reads |
+|---|---|---|
+| `discourse-topic` | `base` (the forum's address), `topicId` | every post in one topic, such as your support thread |
+| `discourse-category` | `base`, `category` (its number) | every topic in a category and its subcategories |
+| `discourse-tag` | `base`, `tag` | every topic with that tag |
+| `github` | `repo` (`owner/name`), optionally `labels`, `pullRequests: true`, `apiBase` and `webBase` (GitHub Enterprise) | issues and their comments; with `labels`, only issues with one of them |
+| `gitlab` | `project` (`group/name`), optionally `base` (your own GitLab; gitlab.com otherwise), `labels` | issues and their comments |
+
+Pointing a source somewhere else (another topic, category, tag, repo or forum) starts its progress over: the new place is read from the start (or from `since`). Changing `labels` or `pullRequests` applies to issues that change from then on.
+
+The picker next to the title switches between **All projects** and one project; the desk remembers the choice. It scopes the list, the filters, the Releases view, the queue and the header line (open tickets, and how far each source has been read). In **All projects**, every ticket shows its project.
+
+- Releases belong to a project, so My App 1.2.0 and another project's 1.2.0 are separate releases.
+- A Claude session works in one repo, so **Open queue in Claude** needs the queue to hold one project's tickets: pick that project at the top first. Copy and download work for a mixed queue; the brief names each ticket's project.
+
+## How it treats your edits
+
+- Your notes, queue, "handed off" marks and release tags are never touched by a sync.
+- **Release** (next to status) records the version a ticket went into or goes into. The list can be filtered by release, and the brief includes it. **Releases** (top right, or `/#releases`) shows every release, newest first, with its tickets grouped into bug fixes, changes and new features, plus planned tickets that have no release yet. Each release can copy its notes as markdown or show its tickets in the list; click a ticket to open it.
+- When you change a ticket's type or status by hand, it's locked. If Claude later thinks the status should change (for example, a release post ships it), the ticket shows a suggestion with **Accept** and **Dismiss** instead of changing it.
+- Tickets you haven't touched get status changes directly.
+
+## The Claude Code brief
+
+**Copy for Claude Code** (or the queue) produces markdown with your notes first, then the summary, thread status, suggested task, acceptance criteria, the **local paths of the images** (so Claude Code can open them with its Read tool), and every message's **original text**.
+
+**Open in Claude Code** (or **Open queue in Claude**) sends the same brief straight to the Claude desktop app. A new Code session opens in `repoPath` with the brief typed in. The desktop app asks you to confirm the folder, then you check the brief and send it. Each brief is also saved in `data/briefs/`. A brief too long for a link (roughly 8,000 characters once encoded) opens with a short prompt that tells Claude to read the saved file instead. The session uses whichever account the desktop app is signed in to.
+
+## Two Claude accounts
+
+Triage runs through the `claude` CLI, which uses the account it's signed in to. To pin triage to one account (say, your personal one) while the CLI stays signed in to another, give the desk its own Claude config folder:
+
+1. Sign in once with that folder. In PowerShell, run the line below, type `/login`, sign in with the account you want, then exit:
+   ```powershell
+   $env:CLAUDE_CONFIG_DIR = "$HOME\.claude-personal"; claude
+   ```
+2. Put `~/.claude-personal` in **Settings → Claude → Claude config folder** (or set `"claude": { "configDir": "~/.claude-personal" }` in `config.json`). **Check login** shows which account it is.
+
+Each sync logs the account it uses ("Claude: using you@example.com …"). If that folder isn't signed in, the sync stops before triaging and says how to sign in. With `configDir` set, `ANTHROPIC_API_KEY` and similar variables are ignored, so a key in your environment can't override the login.
+
+## Settings
+
+Projects and sources are in `data/settings.json` (above). How the server runs is in `config.json`; copy `config.example.json` to it to change anything:
+
+- `github.token` (or the `GITHUB_TOKEN` environment variable): optional. Without it GitHub allows 60 requests an hour, enough for a few syncs; a token with read access raises that to 5,000 and reads private repos.
+- `gitlab.token` (or `GITLAB_TOKEN`): optional, but gitlab.com only shows issue comments with one; without it, GitLab sources read issues without their comments (the log says so), and the comments are read once a token is set. A personal access token with `read_api` is enough.
+- `claude.model`, `claude.batchSize` (messages per Claude call) and `claude.configDir` (see "Two Claude accounts") are defaults: the Settings page sets them over these, in `data/settings.json`. `CLAUDE_MODEL` in the environment wins over both. `claude.command` (the CLI to run) and `claude.timeoutSeconds` can only be set here, not from a browser.
+- `port`: 4321 by default. `host` (or `HOST`): `127.0.0.1` by default, so only this computer can open the desk; `0.0.0.0` opens it to the network, which needs a password (below).
+- `password.hash` (or `FEEDBACKKEEPER_PASSWORD_HASH`), `hosts`: see "Other devices".
+
+## Other devices
+
+On `127.0.0.1` only the computer the desk runs on can open it, and nobody logs in. To use it from a phone or another computer, listen on the network and set a password:
+
+```sh
+npm run password     # asks for a password (10 characters or more) and prints its hash
+```
+
+Put the hash in `config.json` as `"password": { "hash": "scrypt:…" }`, or in the environment as `FEEDBACKKEEPER_PASSWORD_HASH`, set `host` to `0.0.0.0`, and restart the desk. Everyone who opens it then logs in first; a login lasts 30 days, or until the desk restarts. Wrong passwords make the next try wait longer (up to a minute). To change the password, make a new hash and restart; **Log out** is on the Settings page.
+
+Without a password the desk won't listen on the network. On a network where everyone may use it, start it with `FEEDBACKKEEPER_NO_PASSWORD=1` (or `"password": { "none": true }`) instead; it says so when it starts.
+
+Whatever the setting, the desk refuses changes sent by pages on other websites, and when nobody logs in it only answers to names a website can't have: `localhost`, IP addresses, one-word names like `nas`, and names ending in `.local`, `.lan`, `.home`, `.internal` or `.home.arpa`. If you open it by another name (a Tailscale name, say) without a password, list it in `config.json`: `"hosts": ["desk.example.ts.net"]` (or `FEEDBACKKEEPER_HOSTS`, comma-separated). Behind a reverse proxy with HTTPS, pass `X-Forwarded-Proto` so the login cookie is only sent over HTTPS.
+
+The desk itself speaks plain HTTP. On a home network that's usually fine; anywhere else, put it behind a reverse proxy with HTTPS (Caddy, nginx) or reach it over a VPN like Tailscale.
+
+## Docker
+
+The image has the desk and the Claude CLI. With Docker Compose, from a checkout:
+
+```sh
+docker compose up -d                              # the desk on http://localhost:4321
+docker compose exec -it feedbackkeeper claude     # once: type /login, sign in, then /exit
+```
+
+The Claude login is kept in the `claude` volume, the desk's data in the `data` volume; back the data up with `docker compose cp feedbackkeeper:/data ./feedbackkeeper-backup`. Instead of `/login`, you can run `claude setup-token` on any computer with Claude Code and put the token in a `.env` file next to `compose.yaml` as `CLAUDE_CODE_OAUTH_TOKEN=…`; GitHub and GitLab tokens go there too (`GITHUB_TOKEN`, `GITLAB_TOKEN`).
+
+`compose.yaml` publishes the port on `127.0.0.1` only, so no password is needed. To use the desk from other devices, make a password hash (`docker compose run --rm feedbackkeeper npm run password`), put it in `.env` as `FEEDBACKKEEPER_PASSWORD_HASH=scrypt:…`, remove `FEEDBACKKEEPER_NO_PASSWORD` from `compose.yaml` and publish the port as `"4321:4321"` (see "Other devices").
+
+In a container, **Open in Claude Code** still opens the Claude desktop app on the computer you're browsing from, in the project's local checkout. A brief's image paths, and the file a long brief is saved to, are inside the container, though, so Claude Code on your computer can't open them; short briefs and the original messages come through whole.
+
+## Testing
+
+```sh
+npm test                                   # offline: fake forum, GitHub, GitLab and Claude, a few seconds
+npm run demo                               # the desk on made-up data (demo/seed.js), deleted when it stops
+npm run sync:sandbox                       # a real sync on a copy of data/ in sandbox/ (data/ is never touched)
+npm run sync:sandbox -- --fresh            # throw the sandbox away and copy data/ again
+npm run sync:sandbox -- --fake-claude      # real fetches, but test/fake-claude stands in for Claude (no Claude usage)
+```
+
+`sync.js` also takes `--no-forum`, `--no-github`, `--no-gitlab` and `--no-images`, and the sandbox passes them on. The tests use their own config file; `FEEDBACKKEEPER_CONFIG` points the desk at any config file instead of `config.json`. In PowerShell, call `node test/sandbox-sync.js --fresh` directly, since PowerShell drops the `--` npm needs. Set `FEEDBACKKEEPER_DATA` to point the desk or a sync at any other data folder.
+
+## Files
+
+```
+server.js           local web server and API
+sync.js             command-line sync
+lib/settings.js     projects and sources     lib/sources/    one file per kind of source
+lib/admin.js        the settings page's checks and saves
+lib/auth.js         password, login and refusing other websites' requests
+scripts/password.js npm run password: makes a password hash
+scripts/demo.js     npm run demo         demo/           its made-up projects and stand-in Claude
+lib/images.js       image downloads          lib/triage.js   Claude CLI prompt, schema and merge
+lib/sync.js         one sync run             lib/store.js    JSON storage and data upgrades
+public/             the desk UI, with its fonts (public/fonts/) and favicon
+assets/brand/       the marks, see docs/design.md
+docs/               design.md (the look), identity.html (its visual target), images/ (screenshots of the demo)
+website/            the project's one-page website (website/README.md)
+Dockerfile, compose.yaml   the container (see "Docker")
+data/               created on first run: settings.json, db.json, messages.json, images/ (back this folder up)
+test/               offline tests, fake Claude CLI, sandbox sync runner
+sandbox/            scratch copy of data/ used by npm run sync:sandbox (safe to delete)
+```
+
+## Licence
+
+[Apache License 2.0](LICENSE). The bundled fonts, Instrument Sans and JetBrains Mono, are under the SIL Open Font License 1.1 (`public/fonts/`). See [NOTICE](NOTICE).
+
+Contributions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: [SECURITY.md](SECURITY.md).

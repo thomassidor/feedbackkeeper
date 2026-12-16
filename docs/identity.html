@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedbackkeeper visual identity</title>
+<link rel="icon" href="../assets/brand/mark.svg">
+<style>
+/* Fonts: bundled with the desk (public/fonts), never loaded from another site. */
+@font-face{font-family:"Instrument Sans";src:url(../public/fonts/instrument-sans-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(../public/fonts/instrument-sans-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(../public/fonts/instrument-sans-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../public/fonts/jetbrains-mono-400.woff2) format("woff2");font-weight:400;font-display:swap}
+
+/* ===== Tokens: the desk's style.css uses these names ===== */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#F6F3F5,#151017);
+  --card:light-dark(#FFFFFF,#1E1721);
+  --sunk:light-dark(#EFE9EE,#120D14);
+  --ink:light-dark(#24141F,#EFE6EC);
+  --muted:light-dark(#6B5A66,#A797A3);
+  --faint:light-dark(#8F7F8A,#7F6F7B);
+  --line:light-dark(#E2D8DF,#33283A);
+  --brand:light-dark(#3D1A3F,#2B1230);
+  --on-brand:#FFFFFF;
+  --night:#1C0E1F;
+  --coral:light-dark(#FF7A5C,#FF8A70);
+  --accent:light-dark(#7A2E7E,#FF8A70);
+  --on-accent:light-dark(#FFFFFF,#1C0E1F);
+  --accent-soft:light-dark(#F3E6F3,#3A2130);
+  --bug:light-dark(#B8283F,#FF6F83);      --bug-soft:light-dark(#FBE5E9,#3D1A22);
+  --change:light-dark(#965800,#F0B048);   --change-soft:light-dark(#FBEFD9,#372A15);
+  --feature:light-dark(#0D7566,#4FCDB6);  --feature-soft:light-dark(#DDF2EE,#14302B);
+  --ok:light-dark(#2E7D3E,#6FCB84);       --ok-soft:light-dark(#E2F1E4,#1A3020);
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --r-ctl:7px;--r-card:10px;
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.light{color-scheme:light}.dark{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em;line-height:1.12}
+h2{font-size:clamp(26px,3.4vw,38px)}
+h3{font-size:18px;line-height:1.25}
+p{margin:0}
+a{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}
+.band.alt{background:var(--card);border-block:1px solid var(--line)}
+.wrap{max-width:1180px;margin-inline:auto}
+.sec-head{display:grid;gap:10px;margin-bottom:26px;max-width:70ch}
+.kicker{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lead{font-size:17px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted)}
+.grid{display:grid;gap:16px}
+.cols-2{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.cols-3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:18px}
+.band.alt .card{background:var(--bg)}
+svg{display:block}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* hero */
+.hero{background:var(--brand);color:var(--on-brand);padding-bottom:clamp(32px,5vw,64px)}
+.hero .bar{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:clamp(28px,5vw,56px)}
+.hero .bar .mono{color:#D8C4D6}
+.theme{display:flex;gap:2px;background:rgba(255,255,255,.08);border-radius:8px;padding:2px}
+.theme button{all:unset;cursor:pointer;padding:4px 10px;border-radius:6px;font-size:13px;color:#E9DCE7}
+.theme button[aria-pressed=true]{background:rgba(255,255,255,.16);color:#fff}
+.hero-grid{display:grid;grid-template-columns:auto 1fr;gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(38px,6vw,68px);letter-spacing:-.025em}
+.hero p{font-size:clamp(17px,2vw,20px);color:#E9DCE7;max-width:52ch;margin-top:14px}
+.hero p b{color:var(--coral);font-weight:600}
+@media (max-width:640px){.hero-grid{grid-template-columns:1fr}}
+
+/* the mark */
+.marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.mk{display:flex;gap:14px;align-items:center}
+.mk .tile{width:88px;height:88px;border-radius:12px;display:grid;place-items:center;flex:none;border:1px solid var(--line)}
+.tile.on-light{background:#fff}.tile.on-plum{background:#3D1A3F;border-color:#3D1A3F}.tile.on-night{background:#1C0E1F;border-color:#1C0E1F}
+.construct{display:grid;grid-template-columns:minmax(0,240px) 1fr;gap:24px;align-items:center;margin-top:20px}
+.construct .gridbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+@media (max-width:640px){.construct{grid-template-columns:1fr}}
+.wordmark{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:600;letter-spacing:-.015em}
+.wordmark svg{width:42px;height:42px}
+
+/* colour */
+table.tok{width:100%;border-collapse:collapse;font-size:13.5px}
+.tok th,.tok td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tok th{font-weight:500;color:var(--muted);font-size:12.5px}
+.sw{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px}
+.sw i{width:26px;height:26px;border-radius:6px;border:1px solid rgba(0,0,0,.12);display:inline-block}
+.ratio{font-family:var(--mono);font-size:12px}
+.ratio.fail{color:var(--bug)}
+.tablewrap{overflow-x:auto}
+
+/* type */
+.specimen{display:grid;gap:14px}
+.specimen .big{font-size:44px;font-weight:600;letter-spacing:-.02em;line-height:1.05}
+.specimen .row{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.specimen .row span:first-child{width:170px;flex:none;color:var(--muted);font-size:12.5px;font-family:var(--mono)}
+
+/* ===== Components, as the desk draws them ===== */
+.comp h3{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.07em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--r-ctl);padding:7px 12px;font:500 13.5px var(--sans);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.sync{background:var(--coral);border-color:var(--coral);color:var(--night);font-weight:600}
+.btn.danger{color:var(--bug);border-color:var(--bug);background:transparent}
+.btn[disabled]{opacity:.45;cursor:default}
+.count{font:11.5px var(--mono);background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:0 7px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:14px;padding:3px 10px;font-size:12.5px;display:inline-flex;gap:6px;align-items:center;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .n{font:11px var(--mono);opacity:.7}
+.type{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:3px 9px;font-size:12.5px;font-weight:600}
+.type::before{content:"";width:8px;height:8px;border-radius:2px;background:currentColor}
+.type.bug{color:var(--bug);background:var(--bug-soft)}.type.bug::before{transform:rotate(45deg)}
+.type.change{color:var(--change);background:var(--change-soft)}.type.change::before{border-radius:50%}
+.type.feature{color:var(--feature);background:var(--feature-soft)}.type.feature::before{clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:4px;padding:1px 7px}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.s-open{background:var(--accent-soft);color:var(--accent)}
+.s-needs_info{background:var(--change-soft);color:var(--change)}
+.s-planned{background:var(--feature-soft);color:var(--feature)}
+.s-done{background:var(--ok-soft);color:var(--ok)}
+.s-quiet{background:var(--sunk);color:var(--muted)}
+.s-quiet::before{background:transparent;border:1.5px solid currentColor;width:5px;height:5px}
+.tag{border:1px solid var(--line);background:var(--sunk);color:var(--ink);border-radius:4px;padding:0 7px;font-size:11.5px;font-weight:500;line-height:1.75}
+.tag.rel{background:var(--accent-soft);color:var(--accent);border-color:transparent;font-family:var(--mono);font-size:11px}
+.src{font:10.5px var(--mono);border:1px solid var(--line);border-radius:3px;padding:0 4px;color:var(--muted)}
+.flag{font-size:11.5px;font-weight:600;color:var(--accent);display:inline-flex;align-items:center;gap:5px}
+.flag.new::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 2px light-dark(#FFE3DC,#4A2420)}
+.flag.sugg{color:var(--change)}
+.inp{border:1px solid var(--line);background:var(--bg);border-radius:var(--r-ctl);padding:7px 10px;font:14px var(--sans);color:var(--ink);width:100%}
+.inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.field{display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.field small{font-weight:400;font-size:12px}
+.toast{display:inline-flex;align-items:center;gap:8px;background:var(--night);color:#F4ECF2;border-radius:8px;padding:9px 14px;font-size:13.5px}
+.toast::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--coral)}
+.toast.err::before{background:#FF6F83}
+.err{color:var(--bug);background:var(--bug-soft);border-radius:var(--r-ctl);padding:8px 12px;font-size:13px}
+
+/* ===== Mock-ups of the desk ===== */
+.mock{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);color:var(--ink);font-size:13.5px}
+.mtop{background:var(--brand);color:var(--on-brand);display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
+.mtop .wm{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;margin-right:auto}
+.mtop .wm svg{width:26px;height:26px}
+.mtop .sub{display:block;font-weight:400;font-size:11.5px;color:#D8C4D6}
+.mtop select{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:3px 6px;font:500 12.5px var(--sans)}
+.mtabs{display:flex;gap:2px;background:rgba(0,0,0,.22);border-radius:7px;padding:2px}
+.mtabs span{padding:3px 10px;border-radius:5px;font-size:12.5px;color:#D8C4D6}
+.mtabs span.on{background:rgba(255,255,255,.14);color:#fff}
+.mtop .btn{padding:5px 10px;font-size:12.5px}
+.mtop .btn.ghost{background:transparent;color:#F4ECF2;border-color:rgba(255,255,255,.28)}
+.mbody{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr)}
+.mlist{border-right:1px solid var(--line);padding:10px 12px}
+.mitem{display:grid;grid-template-columns:4px 1fr;gap:10px;padding:9px 6px 9px 0;border-bottom:1px solid var(--line)}
+.mitem.sel{background:var(--accent-soft);border-radius:6px}
+.mitem .st{border-radius:2px}
+.st.bug{background:var(--bug)}.st.change{background:var(--change)}.st.feature{background:var(--feature)}
+.mitem b{display:block;font-weight:600;line-height:1.3;font-size:13px}
+.mitem .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px;color:var(--muted);font-size:11.5px}
+.mdetail{padding:16px 18px;display:grid;gap:12px;align-content:start}
+.mdetail h4{font-size:21px;font-weight:600;letter-spacing:-.015em;line-height:1.15;margin:0}
+.mdetail .h{font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mdetail textarea{min-height:64px;resize:none}
+.callout{border-left:3px solid var(--line);padding-left:10px}
+.tl{border-left:1px solid var(--line);padding-left:12px;display:grid;gap:8px}
+.tl div{position:relative;font-size:12.5px}
+.tl div::before{content:"";position:absolute;left:-16px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.tl div.dev::before{background:var(--accent)}
+.tl .who{color:var(--muted);font-size:11.5px}
+@media (max-width:760px){.mbody{grid-template-columns:1fr}.mlist{border-right:0;border-bottom:1px solid var(--line)}}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px}
+.cap{font-size:12.5px;color:var(--muted);margin-top:8px}
+
+/* words */
+.dodont{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.dodont div{border-radius:10px;padding:12px 14px;font-size:14px}
+.dodont .do{background:var(--feature-soft)}.dodont .dont{background:var(--bug-soft)}
+.dodont b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.dodont .do b{color:var(--feature)}.dodont .dont b{color:var(--bug)}
+ol.dec{display:grid;gap:10px;padding-left:20px;max-width:80ch}
+</style>
+</head>
+<body>
+
+<!-- ===================== Hero ===================== -->
+<header class="band hero" id="top"><div class="wrap">
+  <div class="bar">
+    <span class="mono">Feedbackkeeper · visual identity · draft for review</span>
+    <div class="theme" role="group" aria-label="Theme">
+      <button type="button" data-theme="auto" aria-pressed="true">Auto</button>
+      <button type="button" data-theme="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+  <div class="hero-grid">
+    <svg width="132" height="132" viewBox="0 0 48 48" aria-hidden="true"><path d="M13 7h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H21l-8 7.5V33a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z" fill="#1C0E1F" stroke="#FF7A5C" stroke-width="2.2" stroke-linejoin="round"/><g fill="none" stroke-width="3.4" stroke-linecap="round"><path d="M13.5 14.5h21" stroke="#FF6F83"/><path d="M13.5 20h14" stroke="#F0B048"/><path d="M13.5 25.5h18" stroke="#4FCDB6"/></g></svg>
+    <div>
+      <h1>Feedbackkeeper</h1>
+      <p>Feedback from your forum threads and issue trackers, <b>sorted</b> by Claude into bugs, changes and new features, with briefs for Claude Code. On your own computer.</p>
+    </div>
+  </div>
+</div></header>
+
+<!-- ===================== The mark ===================== -->
+<section class="band" id="mark"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">1 · The mark</span>
+    <h2>A speech bubble, already sorted</h2>
+    <p class="lead">What people say comes in as one bubble; inside it is already three lines, one per kind of ticket: a bug, a change, a new feature. The lines are short and uneven, like text, so the bubble still reads as someone talking.</p>
+  </div>
+  <div class="marks">
+    <div class="mk"><div class="tile on-light"><img src="../assets/brand/mark.svg" width="56" height="56" alt=""></div><div><b>mark.svg</b><p class="note">On white and light grounds: the favicon, the README, the welcome screen.</p></div></div>
+    <div class="mk"><div class="tile on-plum"><img src="../assets/brand/mark-night.svg" width="56" height="56" alt=""></div><div><b>mark-night.svg</b><p class="note">On the plum header and dark grounds: a night bubble with a coral edge.</p></div></div>
+    <div class="mk"><div class="tile on-light"><img src="../assets/brand/mark-quiet.svg" width="56" height="56" alt=""></div><div><b>mark-quiet.svg</b><p class="note">Empty states: no projects yet, nothing to triage. Outline only, the lines dotted.</p></div></div>
+    <div class="mk"><div class="tile on-light" style="color:#3D1A3F"><img src="../assets/brand/mark-mono.svg" width="56" height="56" alt=""></div><div><b>mark-mono.svg</b><p class="note">One colour (<code>currentColor</code>), lines cut out: for places that tint icons.</p></div></div>
+  </div>
+  <div class="construct">
+    <div class="gridbox">
+      <svg viewBox="0 0 48 48" width="100%" aria-label="The mark on its 48-unit grid">
+        <defs><pattern id="g" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M2 0H0V2" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width=".1"/></pattern></defs>
+        <rect width="48" height="48" fill="url(#g)" style="color:var(--ink)"/>
+        <path d="M13 7h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H21l-8 7.5V33a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z" fill="#3D1A3F" fill-opacity=".9"/>
+        <g fill="none" stroke-width="3.4" stroke-linecap="round"><path d="M13.5 14.5h21" stroke="#FF6F83"/><path d="M13.5 20h14" stroke="#F0B048"/><path d="M13.5 25.5h18" stroke="#4FCDB6"/></g>
+        <g fill="none" stroke="#FF7A5C" stroke-width=".25" stroke-dasharray=".8 .6"><path d="M6 7v34M42 7v34M0 7h48M0 33h48"/></g>
+      </svg>
+    </div>
+    <div class="grid" style="gap:10px">
+      <p>Drawn on a 48-unit grid: the bubble is 36 × 26 with a corner radius of 7, and its tail drops 7.5 units from the lower left, so the mark leans to where you read from. The lines are 3.4 units thick with round ends, 5.5 apart, and 21, 14 and 18 long.</p>
+      <p><b>Line colours are the ticket colours</b>, in their bright (dark-theme) values, so they hold on plum and night: bug <code>#FF6F83</code>, change <code>#F0B048</code>, new feature <code>#4FCDB6</code>.</p>
+      <p><b>Clear space</b> is the corner radius (7 units) on every side. The wordmark is “Feedbackkeeper” in Instrument Sans 600, one word, sentence case, with the mark on its left at about 1.6 × the cap height:</p>
+      <div class="wordmark"><img src="../assets/brand/mark.svg" width="42" height="42" alt="">Feedbackkeeper</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== Colour ===================== -->
+<section class="band alt" id="colour"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">2 · Colour</span>
+    <h2>Plum for the frame, coral for what needs you</h2>
+    <p class="lead">Plum is the header band and the light theme's links and primary buttons. Coral is kept for the few things that ask for you: <b>Sync</b>, the dot on a new or updated ticket, the mark's edge, and (in dark) links and focus. In light, coral never carries text on white; it doesn't have the contrast.</p>
+  </div>
+  <div class="tablewrap"><table class="tok" id="tokTable">
+    <thead><tr><th>Token</th><th>Light</th><th>Dark</th><th>Use</th><th>Contrast on card, light / dark</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p class="note" style="margin-top:12px">Contrast is computed here from the values above (WCAG 2). Text needs 4.5:1; <code>--faint</code> and <code>--coral</code> are never small text on cards. Bug red is a cooler crimson than coral, and ticket types never rely on colour alone: each has its own shape (◆ bug, ● change, ▲ new feature) and its word.</p>
+</div></section>
+
+<!-- ===================== Type ===================== -->
+<section class="band" id="type"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">3 · Type</span>
+    <h2>Instrument Sans for words, JetBrains Mono for what you copy</h2>
+    <p class="lead">The same pair as Panelkeeper, so the keepers read as one family. Both are SIL OFL 1.1 and bundled with the desk (about 72 KB), so it loads nothing from other sites.</p>
+  </div>
+  <div class="card specimen">
+    <div class="big">Reminders fire twice after a phone restart</div>
+    <div class="row"><span>Page title · 600 · 24/28</span><span style="font-size:24px;font-weight:600;letter-spacing:-.015em">Make the reminder snooze configurable</span></div>
+    <div class="row"><span>Card heading · 600 · 18</span><span style="font-size:18px;font-weight:600">Projects</span></div>
+    <div class="row"><span>Body · 400 · 14/21</span><span>Users want to choose how long a reminder snoozes; it's fixed at 10 minutes now.</span></div>
+    <div class="row"><span>Label · 600 · 11 caps</span><span style="font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">What users reported</span></div>
+    <div class="row"><span>Mono · 400 · 12</span><span class="mono" style="font-size:12px">pp-014 · D:\code\plant-pal · forum.example.com/t/plant-pal/1234 · v1.6.0</span></div>
+  </div>
+  <p class="note" style="margin-top:12px">Mono is for ticket ids, versions, paths, links and keys: anything you'd type or paste exactly. Release versions are mono too, so 1.10.0 lines up under 1.9.2.</p>
+</div></section>
+
+<!-- ===================== Components ===================== -->
+<section class="band alt" id="components"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">4 · Components</span>
+    <h2>Each kind of ticket has a colour, a shape and a word</h2>
+  </div>
+  <div class="grid cols-3">
+    <div class="card comp"><h3>Buttons</h3>
+      <div class="row"><button class="btn sync">Sync</button><button class="btn primary">Open in Claude Code</button><button class="btn">Copy for Claude Code</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn">Open queue in Claude <span class="count">3</span></button><button class="btn danger">Delete project</button><button class="btn" disabled>Clear queue</button></div>
+      <p class="note" style="margin-top:10px">One coral button on screen (Sync), one primary per area. Danger is outlined, never filled.</p>
+    </div>
+    <div class="card comp"><h3>Ticket types</h3>
+      <div class="row"><span class="type bug">Bug</span><span class="type change">Change</span><span class="type feature">New feature</span></div>
+      <div class="row" style="margin-top:10px"><button class="chip" aria-pressed="true">All <span class="n">48</span></button><button class="chip">Bug <span class="n">12</span></button><button class="chip">Change <span class="n">21</span></button><button class="chip">New feature <span class="n">15</span></button></div>
+      <p class="note" style="margin-top:10px">In the list, the type is the stripe on a ticket's left edge, in the same colour.</p>
+    </div>
+    <div class="card comp"><h3>Status</h3>
+      <div class="row"><span class="pill s-open">Open</span><span class="pill s-needs_info">Needs info</span><span class="pill s-planned">Planned</span><span class="pill s-done">Done</span><span class="pill s-quiet">Upstream</span><span class="pill s-quiet">Won't do</span></div>
+      <p class="note" style="margin-top:10px">Closed statuses (done, won't do) are hidden unless “Show done” is on. Upstream and won't do are quiet: a hollow dot.</p>
+    </div>
+    <div class="card comp"><h3>Tags, releases, sources</h3>
+      <div class="row"><span class="tag rel">⚑ 1.6.0</span><span class="tag">Reminders</span><span class="tag">Sync</span><span class="src">Forum</span><span class="src">GitHub</span><span class="src">GitLab</span><span class="src">Pasted</span></div>
+    </div>
+    <div class="card comp"><h3>Flags</h3>
+      <div class="row"><span class="flag new">new</span><span class="flag new">updated</span><span class="flag sugg">◆ suggests Done</span><span class="flag">✎ notes</span><span class="flag">● queued</span><span class="flag" style="color:var(--ok)">↗ handed off</span></div>
+      <p class="note" style="margin-top:10px">New and updated after a sync carry the coral dot: the only coral in the list.</p>
+    </div>
+    <div class="card comp"><h3>Fields and feedback</h3>
+      <label class="field">Your username there<input class="inp" value="plantpal-dev"><small>So your replies count as the developer's.</small></label>
+      <div class="err" style="margin-top:10px">“plant-pal” already uses the prefix “pp”.</div>
+      <div class="row" style="margin-top:10px"><span class="toast">Sync done: 3 new, 2 updated</span></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== The desk ===================== -->
+<section class="band" id="desk"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">5 · The desk</span>
+    <h2>A plum band on top, the tickets below</h2>
+    <p class="lead">The header becomes the brand band: the mark and name, the project picker and how far each source has been read, the three views, and Sync in coral. Everything under it stays calm: the list on the left, the open ticket on the right.</p>
+  </div>
+  <div class="pair">
+    <div><div class="mock light" id="mockLight"></div><p class="cap">Light. The selected ticket is tinted, not outlined.</p></div>
+    <div><div class="mock dark" id="mockDark"></div><p class="cap">Dark: the band deepens, coral takes over links and focus.</p></div>
+  </div>
+</div></section>
+
+<!-- ===================== Words ===================== -->
+<section class="band alt" id="words"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">6 · Words</span>
+    <h2>Say what happened, then what to do</h2>
+    <p class="lead">Plain, short and specific, in sentence case. The desk talks about <b>projects</b>, <b>sources</b>, <b>tickets</b> and <b>messages</b>; it says <b>new feature</b>, not “feature request”, and <b>Claude</b>, not “the AI”.</p>
+  </div>
+  <div class="dodont">
+    <div class="do"><b>Do</b>GitHub rate limit reached. Add a token in config.json (github.token) or set GITHUB_TOKEN.</div>
+    <div class="dont"><b>Don't</b>Error 403: request failed. Please try again later.</div>
+    <div class="do"><b>Do</b>Stop reading Plant Pal forum? Its messages and tickets stay; it just isn't read any more.</div>
+    <div class="dont"><b>Don't</b>Are you sure you want to delete this source?</div>
+    <div class="do"><b>Do</b>No projects yet. Add one and where its feedback comes from to get started.</div>
+    <div class="dont"><b>Don't</b>Nothing to see here! 🎉</div>
+  </div>
+</div></section>
+
+<!-- ===================== Decisions ===================== -->
+<section class="band" id="decisions"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">7 · Open for review</span>
+    <h2>What this draft decides</h2>
+  </div>
+  <ol class="dec">
+    <li><b>Coral is the call to act, bug red is not.</b> Coral (<code>#FF7A5C</code>) and bug crimson (<code>#B8283F</code> / <code>#FF6F83</code>) are kept apart in hue and use, so a bug never looks like a button and Sync never looks like an error.</li>
+    <li><b>The header is plum in both themes</b>, as Panelkeeper's is teal. It holds the name, so the desk is recognisable in a row of browser tabs, and Sync sits on it in coral.</li>
+    <li><b>Fonts are bundled</b>, not loaded from Google, because the desk runs on your own computer and shouldn't call out (the current desk loads three fonts from Google; they go).</li>
+    <li><b>Ticket types have a shape as well as a colour</b>: ◆ bug, ● change, ▲ new feature, in the type picker and chips; the list keeps the coloured stripe and says the type in the detail.</li>
+    <li><b>Light and dark follow the system</b>, with no switch in the desk. This page has one so both can be reviewed.</li>
+  </ol>
+</div></section>
+
+<script>
+// Theme switch (this page only).
+document.querySelectorAll(".theme button").forEach((b) => b.addEventListener("click", () => {
+  const t = b.dataset.theme;
+  if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t;
+  document.querySelectorAll(".theme button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+}));
+
+// Token table with contrast measured from the values.
+const TOKENS = [
+  ["--brand", "#3D1A3F", "#2B1230", "Header band; light theme's primary buttons sit on plum-magenta"],
+  ["--accent", "#7A2E7E", "#FF8A70", "Links, primary buttons, focus, the open status"],
+  ["--coral", "#FF7A5C", "#FF8A70", "Sync, the new/updated dot, the mark's edge. Not text on white"],
+  ["--night", "#1C0E1F", "#1C0E1F", "Toasts, the mark's bubble on plum, text on coral"],
+  ["--bg", "#F6F3F5", "#151017", "Page ground"],
+  ["--card", "#FFFFFF", "#1E1721", "Cards, panels, fields"],
+  ["--ink", "#24141F", "#EFE6EC", "Text"],
+  ["--muted", "#6B5A66", "#A797A3", "Labels, hints, secondary text"],
+  ["--faint", "#8F7F8A", "#7F6F7B", "Borders on hover, the quiet mark. Not small text"],
+  ["--line", "#E2D8DF", "#33283A", "Borders and rules"],
+  ["--bug", "#B8283F", "#FF6F83", "Bug: stripe, type, errors, danger"],
+  ["--change", "#965800", "#F0B048", "Change: stripe, type, needs info, suggestions"],
+  ["--feature", "#0D7566", "#4FCDB6", "New feature: stripe, type, planned"],
+  ["--ok", "#2E7D3E", "#6FCB84", "Done, handed off, a source that's read"],
+];
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const r = (v, bg, need) => { const n = ratio(v, bg); return `<span class="ratio${n < need ? " fail" : ""}">${n.toFixed(1)}</span>`; };
+const textToken = (t) => !["--bg", "--card", "--line", "--brand", "--night"].includes(t);
+document.querySelector("#tokTable tbody").innerHTML = TOKENS.map(([t, l, d, use]) => `<tr>
+  <td><code>${t}</code></td>
+  <td><span class="sw"><i style="background:${l}"></i>${l}</span></td>
+  <td><span class="sw"><i style="background:${d}"></i>${d}</span></td>
+  <td>${use}</td>
+  <td>${t === "--coral" ? `on plum: ${r(l, "#3D1A3F", 3)} / ${r(d, "#2B1230", 3)}` : textToken(t) ? `${r(l, "#FFFFFF", t === "--faint" ? 3 : 4.5)} / ${r(d, "#1E1721", t === "--faint" ? 3 : 4.5)}` : "—"}</td></tr>`).join("");
+
+// The desk mock-up, drawn once per theme.
+const MARK = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 7h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H21l-8 7.5V33a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z" fill="#1C0E1F" stroke="#FF7A5C" stroke-width="2.4" stroke-linejoin="round"/><g fill="none" stroke-width="3.6" stroke-linecap="round"><path d="M13.5 14.5h21" stroke="#FF6F83"/><path d="M13.5 20h14" stroke="#F0B048"/><path d="M13.5 25.5h18" stroke="#4FCDB6"/></g></svg>`;
+const item = (type, title, status, statusLabel, tags, extra = "", sel = false) => `<div class="mitem${sel ? " sel" : ""}"><span class="st ${type}"></span><div><b>${title}</b><div class="meta"><span class="pill s-${status}">${statusLabel}</span>${tags}${extra}</div></div></div>`;
+const mock = `
+  <div class="mtop">
+    <div class="wm">${MARK}<div>Feedbackkeeper<span class="sub">12 open of 48 · Forum up to #214 · GitHub synced 09:41</span></div></div>
+    <select aria-label="Project"><option>Plant Pal (12)</option></select>
+    <div class="mtabs"><span class="on">Tickets</span><span>Releases</span><span>Settings</span></div>
+    <button class="btn sync">Sync</button><button class="btn ghost">Add feedback</button>
+  </div>
+  <div class="mbody">
+    <div class="mlist">
+      <div class="row" style="margin-bottom:8px"><button class="chip" aria-pressed="true">All <span class="n">12</span></button><button class="chip">Bug <span class="n">4</span></button><button class="chip">Change <span class="n">5</span></button></div>
+      ${item("bug", "Reminders fire twice after a phone restart", "open", "Open", `<span class="tag">Reminders</span>`, `<span class="flag new">new</span>`, true)}
+      ${item("change", "Make the snooze length configurable", "planned", "Planned", `<span class="tag rel">⚑ 1.6.0</span><span class="tag">Reminders</span>`)}
+      ${item("feature", "Share a plant's watering log with a housemate", "needs_info", "Needs info", `<span class="tag">Sharing</span>`, `<span class="flag new">updated</span>`)}
+      ${item("bug", "Photos rotate on some Android phones", "done", "Done", `<span class="tag">Photos</span>`)}
+    </div>
+    <div class="mdetail">
+      <div class="row"><span class="type bug">Bug</span><span class="pill s-open">Open</span><span class="mono" style="color:var(--muted);font-size:11.5px">pp-031</span></div>
+      <h4>Reminders fire twice after a phone restart</h4>
+      <div style="font-size:12.5px;color:var(--muted)"><b style="color:var(--ink)">Plant Pal</b> · <a href="#desk">Plant Pal support thread</a> · from rosa, mikkel_b</div>
+      <div class="h">Your notes for Claude Code</div>
+      <textarea class="inp" aria-label="Notes">Keep the alarm id stable across reboots; don't touch the snooze code.</textarea>
+      <div class="h">What users reported</div>
+      <p>After restarting the phone, every reminder shows two notifications a minute apart.</p>
+      <div class="h">Messages</div>
+      <div class="tl"><div><span class="who"><span class="src">Forum</span> #212 · <b>rosa</b> · 2026-12-14</span><br>Double reminders since 1.5.2, only after a restart.</div><div class="dev"><span class="who"><span class="src">Forum</span> #214 · <b style="color:var(--accent)">you</b> · 2026-12-15</span><br>Can reproduce; boot receiver schedules again.</div></div>
+      <div class="row"><button class="btn primary">Open in Claude Code</button><button class="btn">Copy for Claude Code</button><button class="btn">Add to queue</button></div>
+    </div>
+  </div>`;
+document.getElementById("mockLight").innerHTML = mock;
+document.getElementById("mockDark").innerHTML = mock;
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · Feedbackkeeper</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#3D1A3F">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="loginpage">
+  <main class="login">
+    <svg class="mark" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M13 7h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H21l-8 7.5V33a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z" fill="#1C0E1F" stroke="#FF7A5C" stroke-width="2.4" stroke-linejoin="round"/><g fill="none" stroke-width="3.6" stroke-linecap="round"><path d="M13.5 14.5h21" stroke="#FF6F83"/><path d="M13.5 20h14" stroke="#F0B048"/><path d="M13.5 25.5h18" stroke="#4FCDB6"/></g></svg>
+    <h1>Feedbackkeeper</h1>
+    <form id="loginForm" class="card">
+      <label for="pw">Password</label>
+      <input class="inp" id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+      <p class="formerr" id="loginErr" role="alert" hidden></p>
+      <button class="btn primary" type="submit">Log in</button>
+    </form>
+    <p class="hint">Forgot it? Make a new one with <code>npm run password</code> on the computer the desk runs on, and restart the desk.</p>
+  </main>
+  <script src="/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+.git
+.github
+data
+sandbox
+config.json
+node_modules
+test
+docs
+website
+assets
+*.md
+!README.md
+.env

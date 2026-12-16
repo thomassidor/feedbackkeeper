@@ -1,0 +1,267 @@
+#!/usr/bin/env node
+// Feedbackkeeper — local web app. Start with:  npm start   then open http://localhost:4321
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { config, ROOT, DATA, IMAGES } from "./lib/config.js";
+import { PROJECTS, projectById } from "./lib/settings.js";
+import { store } from "./lib/store.js";
+import { kindOf, SOURCE_TYPES } from "./lib/sources/index.js";
+import { localFile } from "./lib/images.js";
+import { job, startSync, addPasted, pendingCount } from "./lib/sync.js";
+import { checkSource, deleteProject, saveClaude, saveProject, settingsView } from "./lib/admin.js";
+import { claudeAccount, claudeEnv } from "./lib/triage.js";
+import { claudeSettings } from "./lib/settings.js";
+import * as auth from "./lib/auth.js";
+import { demo } from "./lib/demo.js";
+
+try { auth.startupCheck(); }
+catch (e) { console.error(e.message); process.exit(1); }
+
+const PUBLIC = path.join(ROOT, "public");
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml", ".heic": "image/heic", ".json": "application/json" };
+
+function send(res, status, body, type = "application/json", headers = {}) {
+  res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", ...headers });
+  res.end(type === "application/json" ? JSON.stringify(body) : body);
+}
+function readBody(req, limit = 25 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on("data", (c) => { size += c.length; if (size > limit) { reject(new Error("too large")); req.destroy(); } else chunks.push(c); });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+async function json(req) { const b = await readBody(req); return b.length ? JSON.parse(b.toString("utf8")) : {}; }
+
+function withImages(it) {
+  return { ...it, images: (it.images || []).map((im) => {
+    const file = localFile(im);
+    return { ...im, local: file ? `/img/${file}` : null, path: file ? path.join(IMAGES, file) : null };
+  }) };
+}
+function withOriginals(it) {
+  const out = withImages(it);
+  out.posts = (it.posts || []).map((p) => {
+    const m = store.message(p.key);
+    return { ...p, original: m?.text ?? p.text ?? null, rawUrl: m?.rawUrl || null, replyTo: m?.replyTo || null, issueTitle: m?.title || null };
+  });
+  return out;
+}
+function jobSummary() {
+  return { running: job.running, startedAt: job.startedAt, finishedAt: job.finishedAt, error: job.error, result: job.result, log: job.log.slice(-200) };
+}
+
+// release: the version a ticket went into or is planned for. Only set by hand; triage never touches it.
+// Claude desktop cuts a linked prompt at about 14,000 characters, and Windows caps the command line that
+// hands the link to the app at 32,767. Keep links well under both; longer briefs go by file.
+const MAX_LINK = 8000;
+
+const EDITABLE = new Set(["notes", "type", "status", "queued", "handedOffAt", "title", "area", "tags", "task", "criteria", "summary", "release"]);
+
+async function api(req, res, url) {
+  const parts = url.pathname.split("/").filter(Boolean); // ["api", ...]
+  const m = req.method;
+
+  if (parts[1] === "state" && m === "GET") {
+    return send(res, 200, {
+      // Tickets of a disabled project stay in db.json but aren't shown.
+      items: Object.values(store.db.items).filter((it) => projectById(it.project)).map(withImages),
+      job: jobSummary(),
+      pending: pendingCount(),
+      projects: PROJECTS.map((p) => ({ id: p.id, name: p.name, prefix: p.prefix, repoUrl: p.repoUrl, repoPath: p.repoPath, tagLabel: p.tagLabel,
+        sources: p.sources.map((s) => ({ id: s.id, type: s.type, kind: kindOf(s.type), enabled: s.enabled !== false,
+          ...SOURCE_TYPES[s.type].describe(s, store.db.sources[p.id]?.[s.id]) })) })),
+      config: { dataDir: DATA, imagesDir: IMAGES, model: claudeSettings().model, demo: demo.on },
+    });
+  }
+
+  if (parts[1] === "items" && parts[2]) {
+    const item = store.db.items[parts[2]];
+    if (!item) return send(res, 404, { error: "No such ticket" });
+    if (!parts[3] && m === "GET") return send(res, 200, withOriginals(item));
+    if (!parts[3] && m === "PATCH") {
+      const patch = await json(req);
+      for (const [k, v] of Object.entries(patch)) {
+        if (!EDITABLE.has(k)) continue;
+        if (k === "release") { const r = String(v ?? "").trim(); if (r) item.release = r; else delete item.release; continue; }
+        item[k] = v;
+        if (k === "type" || k === "status") item.locked = [...new Set([...(item.locked || []), k])];
+        if (k === "status") delete item.suggestion;
+      }
+      item.updatedAt = new Date().toISOString();
+      store.saveDb();
+      return send(res, 200, withImages(item));
+    }
+    if (parts[3] === "suggestion" && m === "POST") {
+      const { accept } = await json(req);
+      if (item.suggestion && accept) {
+        item.status = item.suggestion.status;
+        item.locked = [...new Set([...(item.locked || []), "status"])];
+      }
+      delete item.suggestion;
+      item.updatedAt = new Date().toISOString();
+      store.saveDb();
+      return send(res, 200, withImages(item));
+    }
+    if (parts[3] === "images" && m === "POST") {
+      const name = (url.searchParams.get("name") || "screenshot.png").replace(/[^\w.\-]+/g, "_").slice(-80);
+      const buf = await readBody(req);
+      if (!buf.length) return send(res, 400, { error: "Empty upload" });
+      const file = `uploads/${Date.now()}-${name}`;
+      fs.writeFileSync(path.join(IMAGES, file), buf);
+      item.images = item.images || [];
+      item.images.push({ assetFile: file, caption: name.replace(/\.[^.]+$/, ""), postKey: null, post: null });
+      item.updatedAt = new Date().toISOString();
+      store.saveDb();
+      return send(res, 200, withImages(item));
+    }
+  }
+
+  if (parts[1] === "queue" && m === "POST") {
+    const action = parts[2];
+    const { project } = await json(req);     // only that project's queue; without it, every project's
+    const now = new Date().toISOString();
+    let n = 0;
+    for (const it of Object.values(store.db.items)) {
+      if (!it.queued || (project && it.project !== project)) continue;
+      it.queued = false;
+      if (action === "handoff") it.handedOffAt = now;
+      it.updatedAt = now;
+      n++;
+    }
+    store.saveDb();
+    return send(res, 200, { changed: n });
+  }
+
+  if (parts[1] === "sync") {
+    if (m === "GET") return send(res, 200, jobSummary());
+    if (m === "POST") {
+      if (job.running) return send(res, 409, { error: "A sync is already running." });
+      await json(req);
+      startSync({});
+      return send(res, 202, jobSummary());
+    }
+  }
+
+  // Hands a brief to the Claude desktop app (Code tab) through a claude://code/new link, which opens a new
+  // session in repoPath with the brief typed in, ready to send. Every brief is also saved to data/briefs/.
+  // A long brief doesn't fit in a link, so the link asks Claude to read the saved file instead.
+  if (parts[1] === "handoff" && m === "POST") {
+    const { name, markdown, project: projectId } = await json(req);
+    const project = projectById(projectId);
+    if (!project) return send(res, 400, { error: `Unknown project "${projectId}".` });
+    if (!markdown || !markdown.trim()) return send(res, 400, { error: "The brief is empty." });
+    const dir = path.join(DATA, "briefs");
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${String(name || "brief").replace(/[^\w.\-]+/g, "_").slice(0, 80)}.md`);
+    fs.writeFileSync(file, markdown);
+    // repoPath is a folder on the computer whose browser opens the link: with the desk on a server, a Windows path
+    // like D:\\myapp, which path.resolve on Linux would mangle. Only a relative path is resolved here.
+    const { repoPath } = project;
+    const abs = path.win32.isAbsolute(repoPath) || path.posix.isAbsolute(repoPath);
+    const repo = abs ? repoPath : path.resolve(repoPath);
+    const folder = repoPath ? `&folder=${encodeURIComponent(repo)}` : "";
+    const link = (q) => `claude://code/new?q=${encodeURIComponent(q)}${folder}`;
+    let url = link(markdown), inline = true;
+    if (url.length > MAX_LINK) {
+      url = link(`Read the feedback brief in ${file} and work through it as it describes.`);
+      inline = false;
+    }
+    return send(res, 200, { url, file, inline });
+  }
+
+  if (parts[1] === "paste" && m === "POST") {
+    if (job.running) return send(res, 409, { error: "A sync is running. Try again when it's finished." });
+    const { text, author, kind, project } = await json(req);
+    if (!text || !text.trim()) return send(res, 400, { error: "Paste some text first." });
+    if (!projectById(project)) return send(res, 400, { error: "Pick the project this feedback is about." });
+    addPasted({ project, text: text.trim(), author: (author || "").trim(), kind });
+    return send(res, 202, jobSummary());
+  }
+
+  // The settings page: projects and sources, Claude, and what can only be set in config.json.
+  if (parts[1] === "settings" && !parts[2] && m === "GET") return send(res, 200, settingsView());
+  if (parts[1] === "settings" && parts[2] === "claude" && m === "PUT") {
+    saveClaude(await json(req), { busy: job.running });
+    return send(res, 200, settingsView());
+  }
+  if (parts[1] === "projects" && parts[2] && !parts[3]) {
+    if (m === "PUT") { saveProject(parts[2], await json(req), { busy: job.running }); return send(res, 200, settingsView()); }
+    if (m === "DELETE") { deleteProject(parts[2], { busy: job.running }); return send(res, 200, settingsView()); }
+  }
+  if (parts[1] === "sources" && parts[2] === "check" && m === "POST") return send(res, 200, await checkSource(await json(req)));
+  // Who triage would run as: `claude auth status` with the desk's Claude settings.
+  if (parts[1] === "claude" && parts[2] === "status" && m === "GET") {
+    const a = await claudeAccount();
+    const dir = claudeEnv().CLAUDE_CONFIG_DIR || null;
+    if (!a) return send(res, 200, { ok: false, error: `Couldn't ask the Claude CLI ("${config.claude.command}"). Is Claude Code installed on this computer?`, configDir: dir });
+    return send(res, 200, { ok: !!a.loggedIn, email: a.email || null, org: a.orgName || null, method: a.authMethod || null, configDir: dir });
+  }
+
+  return send(res, 404, { error: "Unknown API route" });
+}
+
+function serveFile(res, file) {
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, "Not found", "text/plain");
+  res.writeHead(200, { "Content-Type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": "no-cache" });
+  fs.createReadStream(file).pipe(res);
+}
+
+// What the login page needs before anyone has logged in.
+const OPEN_FILES = new Set(["/login", "/login.html", "/login.js", "/style.css", "/favicon.svg", "/mark-quiet.svg"]);
+
+async function loginRoutes(req, res, url) {
+  if (url.pathname === "/api/login" && req.method === "POST") {
+    if (!auth.needsLogin) return send(res, 200, { ok: true });
+    const { password } = await json(req);
+    const r = await auth.login(req, password);
+    if (r.status !== 200) return send(res, r.status, { error: r.error });
+    return send(res, 200, { ok: true }, "application/json", { "Set-Cookie": r.cookie });
+  }
+  if (url.pathname === "/api/logout" && req.method === "POST") {
+    return send(res, 200, { ok: true }, "application/json", { "Set-Cookie": auth.logout(req) });
+  }
+  return false;
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  // Every answer: no framing by other sites, no guessing of content types, no referrer leaking ticket URLs.
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "same-origin");
+  try {
+    const refused = auth.checkRequest(req);
+    if (refused) return send(res, 403, { error: refused });
+    if ((await loginRoutes(req, res, url)) !== false) return;
+    if (!auth.loggedIn(req) && !OPEN_FILES.has(url.pathname) && !url.pathname.startsWith("/fonts/")) {
+      if (url.pathname.startsWith("/api/")) return send(res, 401, { error: "Log in first.", login: true });
+      return send(res, 303, "", "text/plain", { Location: "/login" + (url.pathname === "/" ? "" : `?next=${encodeURIComponent(url.pathname + url.search)}`) });
+    }
+    if (url.pathname === "/login") return serveFile(res, path.join(PUBLIC, "login.html"));
+    if (url.pathname.startsWith("/api/")) return await api(req, res, url);
+    if (url.pathname.startsWith("/img/")) {
+      const file = path.normalize(path.join(IMAGES, decodeURIComponent(url.pathname.slice(5))));
+      if (!file.startsWith(IMAGES)) return send(res, 403, "Forbidden", "text/plain");
+      return serveFile(res, file);
+    }
+    const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+    const file = path.normalize(path.join(PUBLIC, rel));
+    if (!file.startsWith(PUBLIC)) return send(res, 403, "Forbidden", "text/plain");
+    return serveFile(res, file);
+  } catch (e) {
+    if (!e.status) console.error(e);
+    send(res, e.status || 500, { error: e.message });
+  }
+});
+
+server.listen(config.port, config.host, () => {
+  const where = config.host === "127.0.0.1" ? "localhost" : config.host === "0.0.0.0" ? "<this machine's address>" : config.host;
+  console.log(`Feedbackkeeper running at http://${where}:${config.port}`);
+  console.log(`Data folder: ${DATA}`);
+  if (auth.needsLogin) console.log("Password: on");
+  if (auth.openOnNetwork) console.log("No password: anyone who can reach this address can use the desk (FEEDBACKKEEPER_NO_PASSWORD).");
+});

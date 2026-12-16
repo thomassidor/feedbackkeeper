@@ -1,0 +1,57 @@
+# AGENTS.md: working on Feedbackkeeper
+
+Instructions for AI coding agents (Claude Code reads them through `CLAUDE.md`). People can read
+them too; [CONTRIBUTING.md](CONTRIBUTING.md) says the same things for humans.
+
+Feedbackkeeper is a local triage desk: it reads feedback from forums, GitHub and GitLab, has the
+Claude CLI file it into tickets, and builds briefs for Claude Code. Plain Node.js (18+) and plain
+browser JavaScript, **no dependencies**. Read [README.md](README.md) before you change behaviour.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `server.js` | HTTP server: the API, static files, the login gate |
+| `sync.js` | Command-line sync (`npm run sync`) |
+| `lib/config.js` | `config.json` and the environment: how the server runs |
+| `lib/settings.js` | `data/settings.json`: projects and their sources, checked at start |
+| `lib/sources/` | One file per source type; `index.js` is the registry (`SOURCE_TYPES`, `sourceFromUrl`) |
+| `lib/sync.js` | One sync: fetch every source, triage what's new, download images |
+| `lib/triage.js` | The prompt, the JSON Schema Claude answers in, and merging the answer into tickets |
+| `lib/store.js` | `data/db.json` and `data/messages.json`, and upgrading old data |
+| `lib/admin.js` | The Settings page's API: views, checks, saves |
+| `lib/auth.js` | Password, sessions, refusing requests from other websites |
+| `public/` | The desk: `index.html`, `app.js` (tickets, releases), `settings.js`, `login.*`, `style.css`, fonts |
+| `demo/`, `scripts/demo.js` | `npm run demo`: made-up projects and a stand-in for the Claude CLI |
+| `test/` | `node:test` suites; `fake-claude.js` stands in for the CLI |
+| `docs/design.md` | The look and the words; `docs/identity.html` is its visual target |
+
+## Commands
+
+```sh
+npm test                          # everything, offline, in seconds: run it before you finish
+node --test test/sources.test.js  # one file
+npm run demo                      # see a UI change on made-up data: http://localhost:4330
+```
+
+## Rules that matter most
+
+- **No dependencies**, in Node or in the browser. Use `node:` modules and the platform.
+- **Nothing real in the repo**: no real people's posts, usernames, tokens, addresses or paths.
+  Tests and the demo use made-up data on `example.com`.
+- **Never touch a real `data/`.** Tests set `FEEDBACKKEEPER_DATA` to a temp folder; do the same
+  when you try something. A change to the shape of `data/` needs a version bump and an upgrade in
+  `lib/store.js`, with a test that upgrades old data.
+- **A message key never changes**: `${keyPrefix}${sourceId}:${rest}`. Tickets point at messages
+  by key, so changing how keys are made orphans every ticket.
+- **Your edits win over Claude's**: notes, releases, the queue and hand-offs are never changed by
+  a sync; a type or status set by hand is locked, and Claude can only suggest a change to it.
+- **Tokens and the Claude command stay out of the browser**: they're only in `config.json` or the
+  environment, never in `data/` and never settable through the API.
+- A new source type: a file in `lib/sources/` with `label, help, fields, fingerprint, validate,
+  fromUrl, check, describe, fetch`, registered in `index.js`, with a fake server in
+  `test/sources.test.js` and a row in the README's table.
+- The UI follows [docs/design.md](docs/design.md): its tokens, the shapes beside kind colours, its
+  words ("ticket", "Bug / Change / New feature"). Check light, dark and 390 px wide. When a change
+  alters what the README's screenshots show, retake them ([docs/images/README.md](docs/images/README.md)).
+- Write for people: short sentences, say what happened and what to do. No exclamation marks.

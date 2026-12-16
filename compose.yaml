@@ -1,0 +1,30 @@
+# Feedbackkeeper with Docker Compose:   docker compose up -d   then open http://localhost:4321
+# Sign Claude in once (README, "Docker"):   docker compose exec -it feedbackkeeper claude   and type /login
+services:
+  feedbackkeeper:
+    build: .
+    image: feedbackkeeper
+    restart: unless-stopped
+    ports:
+      # This computer only. To open it to your network, use "4321:4321" and set a password below.
+      - "127.0.0.1:4321:4321"
+    environment:
+      # Published on 127.0.0.1 only, so no password is needed. For a password, make a hash with
+      #   docker compose run --rm feedbackkeeper npm run password
+      # then remove this line and put FEEDBACKKEEPER_PASSWORD_HASH=scrypt:… in .env.
+      FEEDBACKKEEPER_NO_PASSWORD: "1"
+    # Optional settings, in a .env file next to this one: GITHUB_TOKEN, GITLAB_TOKEN,
+    # CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`), FEEDBACKKEEPER_PASSWORD_HASH.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data
+      - claude:/claude
+
+volumes:
+  # The tickets, messages and images: back them up with
+  #   docker compose cp feedbackkeeper:/data ./feedbackkeeper-backup
+  data:
+  # The Claude CLI's login.
+  claude:

@@ -1,0 +1,316 @@
+/* The settings page (#settings): projects and their sources, Claude, tokens, and where this desk keeps its files.
+   Uses app.js's helpers ($, esc, api, toast, load, SRC_LABEL). Edits go into a draft until Save. */
+
+let S = null;          // GET /api/settings
+let draft = null;      // the project being edited: a copy, with isNew for one that isn't saved yet
+let found = null;      // a checked source, waiting for "Add source"
+let checking = false;
+
+const slug = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+// Initials of the name ("Light Keeper" → "lk"), or its first two letters.
+const initials = (s) => { const w = slug(s).split("-").filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join("") : (w[0] || "").slice(0, 2)).slice(0, 8); };
+const KIND_ID = { discourse: "forum", github: "github", gitlab: "gitlab" };
+
+async function loadSettings() { S = await api("/api/settings"); }
+
+function newDraft() {
+  draft = { isNew: true, id: "", name: "", prefix: "", repoUrl: "", repoPath: "", about: "", tags: "", tagLabel: "", enabled: true, sources: [], tickets: 0, usedSourceIds: [], readFrom: {} };
+  found = null;
+}
+function editDraft(id) {
+  const p = S.projects.find((x) => x.id === id);
+  draft = JSON.parse(JSON.stringify(p));
+  draft.sources.forEach((s) => { if (Array.isArray(s.labels)) s.labels = s.labels.join(", "); });
+  found = null;
+}
+// The id for a source being added: its old id if it was here before (so its messages aren't read again),
+// else a free one (forum, forum-2, …) that no older messages of this project use.
+function freeSourceId(kind, fingerprint) {
+  const inDraft = new Set(draft.sources.map((s) => s.id));
+  const back = Object.entries(draft.readFrom || {}).find(([id, fp]) => fp === fingerprint && !inDraft.has(id));
+  if (back) return back[0];
+  const base = KIND_ID[kind] || kind;
+  const taken = new Set([...inDraft, ...(draft.usedSourceIds || []), ...Object.keys(draft.readFrom || {})]);
+  for (let i = 1; ; i++) { const id = i === 1 ? base : `${base}-${i}`; if (!taken.has(id)) return id; }
+}
+
+/* ---------- render ---------- */
+async function renderSettings() {
+  const v = $("#settingsView");
+  if (!S) {
+    v.innerHTML = `<div class="blank">Loading settings…</div>`;
+    try { await loadSettings(); } catch (e) { v.innerHTML = `<div class="blank">Couldn't load the settings: ${esc(e.message)}</div>`; return; }
+  }
+  if (!S.projects.length && !draft) newDraft();
+  v.innerHTML = `<div class="setwrap">
+    ${draft ? projectEditor() : projectList()}
+    ${claudeCard()}
+    ${tokenCard()}
+    ${deskCard()}
+  </div>`;
+  if (draft) fillDraft();
+}
+
+function projectList() {
+  return `<article class="card">
+    <header class="cardhead"><h2>Projects</h2><button class="btn" data-s="newProject">+ Add project</button></header>
+    <p class="muted cardintro">Each project has its own tickets, releases and Claude Code folder, and reads feedback from its sources.</p>
+    <ul class="plist">${S.projects.map((p) => `
+      <li>
+        <div class="pmain">
+          <div class="pname"><b>${esc(p.name)}</b> <span class="mono muted">${esc(p.prefix)}-</span>${p.enabled ? "" : ` <span class="pill s-upstream">Off</span>`}</div>
+          <div class="psrc muted">${p.tickets} ticket${p.tickets === 1 ? "" : "s"} · ${p.sources.length ? p.sources.map((s) => `<span class="srcbadge">${SRC_LABEL[s.kind]}</span> ${esc(s.view.name)}${s.enabled === false ? " (off)" : ""}`).join(" · ") : "no sources yet: only pasted feedback"}</div>
+        </div>
+        <button class="btn" data-edit="${esc(p.id)}">Edit</button>
+      </li>`).join("")}</ul>
+  </article>`;
+}
+
+function sourceRow(s, i) {
+  const v = s.view || {};
+  const where = v.upTo ? `read up to #${v.upTo}` : v.syncedAt ? `synced ${new Date(v.syncedAt).toLocaleString()}` : "not synced yet";
+  return `<li class="srcrow">
+    <div class="srctop">
+      <span class="srcbadge">${SRC_LABEL[s.kind] || s.kind}</span>
+      ${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.name || s.id)}</a>` : `<b>${esc(v.name || s.id)}</b>`}
+      <span class="muted small">${s.isNew ? "new" : where}${s.since ? ` · from ${esc(String(s.since).slice(0, 10))}` : ""}</span>
+      <button type="button" class="linkbtn rm" data-rm="${i}">Remove</button>
+    </div>
+    <div class="srcfields">
+      <label>Your username there<input class="inp" data-i="${i}" data-f="developer" autocomplete="off" placeholder="so your replies count as the developer's"></label>
+      ${s.kind === "github" || s.kind === "gitlab" ? `<label>Only issues labelled<input class="inp" data-i="${i}" data-f="labels" placeholder="any label (comma-separated)"></label>` : ""}
+      ${s.kind === "github" ? `<label class="check"><input type="checkbox" data-i="${i}" data-f="pullRequests"> Pull requests too</label>` : ""}
+      <label class="check"><input type="checkbox" data-i="${i}" data-f="enabled"> Read this source</label>
+    </div>
+  </li>`;
+}
+
+function projectEditor() {
+  const d = draft, locked = !d.isNew && d.tickets > 0;
+  return `<article class="card">
+    <header class="cardhead"><h2>${d.isNew ? (S.projects.length ? "New project" : "Set up your first project") : `Edit ${esc(d.name)}`}</h2></header>
+    ${d.isNew && !S.projects.length ? `<p class="cardintro">Feedbackkeeper reads feedback from your project's forum threads and issue trackers, has Claude file it as bugs, changes and new features, and writes briefs for Claude Code. Start with the project and where its feedback comes from.</p>` : ""}
+    <form id="projForm" class="pform" novalidate>
+      <div class="grid2">
+        <label>Name<input class="inp" name="name" required autocomplete="off" placeholder="My App"></label>
+        <label>Ticket prefix<input class="inp mono" name="prefix" maxlength="8" autocomplete="off" ${locked ? "readonly" : ""} placeholder="ma">
+          <small>${locked ? `Fixed: ${d.tickets} tickets already start with it.` : "Ticket ids start with it: “ma” gives ma-001."}</small></label>
+        <label class="wide">Repository<input class="inp" name="repoUrl" autocomplete="off" placeholder="https://github.com/you/my-app">
+          <small>Named in briefs and in Claude's prompt.</small></label>
+        <label class="wide">Local checkout<input class="inp mono" name="repoPath" autocomplete="off" placeholder="D:\\code\\my-app  or  ~/code/my-app">
+          <small>Where <b>Open in Claude Code</b> starts its session, on the computer you open the desk from.</small></label>
+        <label class="wide">What it is<textarea class="inp" name="about" rows="2" placeholder="a mobile app for tracking houseplants"></textarea>
+          <small>One sentence for Claude: "You triage user feedback for ${esc(d.name || "My App")}, …"</small></label>
+        <label class="wide">Tags<textarea class="inp" name="tags" rows="2" placeholder='the screen or feature it concerns (e.g. "Watering", "Reminders")'></textarea>
+          <small>What Claude tags tickets with. Empty: the parts of the project they concern.</small></label>
+        <label>Tags are called<input class="inp" name="tagLabel" autocomplete="off" placeholder="tags"></label>
+        ${d.isNew ? "" : `<label class="check end"><input type="checkbox" name="enabled"> Sync this project and show its tickets</label>`}
+      </div>
+      <p class="idline muted small">${d.isNew ? `Id: <span class="mono" id="idPreview">${esc(d.id || "—")}</span> (from the name; it can't change later)` : `Id: <span class="mono">${esc(d.id)}</span>`}</p>
+
+      <h3 class="subhead">Sources</h3>
+      ${d.sources.length ? `<ul class="srclist">${d.sources.map(sourceRow).join("")}</ul>` : `<p class="muted small">No sources yet. Without one, the project only gets feedback you paste with <b>Add feedback</b>.</p>`}
+      <div class="addsrc">
+        <label class="wide">Add a source
+          <div class="row2"><input class="inp grow" id="srcUrl" autocomplete="off" placeholder="Paste a link to a forum topic, category or tag, a GitHub repo or a GitLab project">
+          <button type="button" class="btn" data-s="checkSrc" ${checking ? "disabled" : ""}>${checking ? "Checking…" : "Check"}</button></div>
+          <small>For example <span class="mono">forum.example.com/t/my-app/123</span>, <span class="mono">…/c/feedback/12</span>, <span class="mono">…/tag/my-app</span>, <span class="mono">github.com/you/my-app</span> or <span class="mono">gitlab.com/you/my-app</span>.</small>
+        </label>
+        ${found ? foundCard() : ""}
+      </div>
+
+      <p class="formerr" id="formErr" role="alert" hidden></p>
+      <div class="row2 end">
+        ${!d.isNew && !d.tickets ? `<button type="button" class="btn danger" data-s="deleteProject">Delete project</button><span class="grow"></span>` : ""}
+        ${S.projects.length ? `<button type="button" class="btn" data-s="cancelEdit">Cancel</button>` : ""}
+        <button type="submit" class="btn primary">${d.isNew ? "Add project" : "Save"}</button>
+      </div>
+    </form>
+  </article>`;
+}
+
+function foundCard() {
+  const f = found;
+  return `<div class="found">
+    <div><span class="srcbadge">${SRC_LABEL[f.kind]}</span> <a href="${esc(f.url)}" target="_blank" rel="noopener"><b>${esc(f.name)}</b></a> <span class="muted small">${esc(f.label)} · ${esc(f.info || "")}</span></div>
+    <div class="srcfields">
+      <label>Your username there<input class="inp" id="foundDev" autocomplete="off" value="${esc(f.developer || "")}" placeholder="optional"></label>
+      <fieldset class="radios"><legend>Triage</legend>
+        <label class="check"><input type="radio" name="foundFrom" value="all" checked> Everything already there</label>
+        <label class="check"><input type="radio" name="foundFrom" value="today"> Only what's new from today</label>
+      </fieldset>
+    </div>
+    <div class="row2"><button type="button" class="btn primary" data-s="addSrc">Add source</button><button type="button" class="linkbtn" data-s="dropSrc">Cancel</button></div>
+  </div>`;
+}
+
+function claudeCard() {
+  const c = S.claude;
+  const models = ["sonnet", "opus", "haiku"];
+  return `<article class="card">
+    <header class="cardhead"><h2>Claude</h2></header>
+    <p class="muted cardintro">${c.demo ? "In the demo a stand-in answers instead of Claude, so nothing is sent anywhere and nothing is used. The real desk runs" : "Triage runs"} <span class="mono">${esc(c.demo ? "claude" : c.command)}</span> (Claude Code) on this computer, with tools turned off. With a Claude subscription it counts toward your plan's limits.</p>
+    <form id="claudeForm" class="grid2">
+      <label>Model<select class="inp" name="model">${[...new Set([...models, c.model])].map((m) => `<option value="${esc(m)}" ${m === c.model ? "selected" : ""}>${esc(m)}${m === "sonnet" ? " (recommended)" : ""}</option>`).join("")}</select>
+        ${c.modelFromEnv ? `<small>CLAUDE_MODEL is set on the server, so it wins.</small>` : ""}</label>
+      <label>Messages per call<input class="inp" type="number" name="batchSize" min="1" max="100" value="${esc(c.batchSize)}"><small>Smaller is quicker per call, but makes more calls.</small></label>
+      <label class="wide">Claude config folder<input class="inp mono" name="configDir" value="${esc(c.configDir)}" autocomplete="off" placeholder="empty: whatever the CLI is signed in to">
+        <small>To triage with another account than the CLI's usual one: a folder signed in to it (see the README, "Two Claude accounts").</small></label>
+      <div class="row2 wide"><button class="btn primary">Save</button><button type="button" class="btn" data-s="checkLogin">Check login</button><span id="loginOut" class="small" role="status"></span></div>
+    </form>
+  </article>`;
+}
+
+function tokenCard() {
+  const t = S.tokens;
+  const row = (ok, name, yes, no) => `<li><span class="dot ${ok ? "on" : ""}" aria-hidden="true"></span><b>${name}</b> <span class="muted">${ok ? yes : no}</span></li>`;
+  return `<article class="card">
+    <header class="cardhead"><h2>Tokens</h2></header>
+    <ul class="tokens">
+      ${row(t.github, "GitHub", "Token set: 5,000 requests an hour, private repos too.", "No token: 60 requests an hour, public repos only.")}
+      ${row(t.gitlab, "GitLab", "Token set: issues with their comments, private projects too.", "No token: public projects only, and gitlab.com shows issues without their comments.")}
+    </ul>
+    <p class="muted small">Tokens aren't set here, so they never end up in <span class="mono">data/</span> or a backup of it. Put them in <span class="mono">config.json</span> (<span class="mono">github.token</span>, <span class="mono">gitlab.token</span>) or the environment (<span class="mono">GITHUB_TOKEN</span>, <span class="mono">GITLAB_TOKEN</span>), then restart the desk. A token only needs read access.</p>
+  </article>`;
+}
+
+// Who can open the desk, and Log out when there's a password.
+function accessLine(a) {
+  if (a.needsLogin) return `<p class="small access"><span class="dot on"></span> Password on. Anyone who opens the desk logs in first. <button class="btn" type="button" data-s="logout">Log out</button></p>`;
+  if (a.openOnNetwork) return `<p class="small access"><span class="dot warn"></span> No password: anyone on the network who can reach this address can use the desk. Set one with <span class="mono">npm run password</span>.</p>`;
+  return `<p class="small access muted"><span class="dot"></span> No password needed: only this computer can open the desk. To use it from other devices, see the README, "Other devices".</p>`;
+}
+
+function deskCard() {
+  const s = S.server;
+  const row = (k, v) => `<dt>${k}</dt><dd class="mono">${esc(v)}</dd>`;
+  return `<article class="card">
+    <header class="cardhead"><h2>This desk</h2></header>
+    <dl class="kv">
+      ${row("Data folder", s.dataDir)}
+      ${row("Projects and Claude", s.settingsFile)}
+      ${row("Server settings", s.configFile)}
+      ${row("Listening on", `${s.host}:${s.port}${s.access.localOnly ? " (this computer only)" : " (the network)"}`)}
+    </dl>
+    ${accessLine(s.access)}
+    <p class="muted small">Back up the data folder: it holds the tickets, your notes, the cached messages and the images.</p>
+  </article>`;
+}
+
+// Puts the draft's values into the form (values set this way never need escaping).
+function fillDraft() {
+  const f = $("#projForm");
+  for (const k of ["name", "prefix", "repoUrl", "repoPath", "about", "tags", "tagLabel"]) if (f.elements[k]) f.elements[k].value = draft[k] || "";
+  if (f.elements.enabled) f.elements.enabled.checked = draft.enabled !== false;
+  f.querySelectorAll("[data-f]").forEach((el) => {
+    const s = draft.sources[el.dataset.i], k = el.dataset.f;
+    if (el.type === "checkbox") el.checked = k === "enabled" ? s.enabled !== false : !!s[k];
+    else el.value = s[k] || "";
+  });
+  if (found) $("#srcUrl").value = found.pasted || "";
+}
+
+function showErr(msg) { const e = $("#formErr"); if (e) { e.textContent = msg; e.hidden = !msg; if (msg) e.scrollIntoView({ block: "nearest" }); } }
+
+/* ---------- events ---------- */
+document.addEventListener("input", (e) => {
+  if (!draft || !e.target.closest("#projForm")) return;
+  const t = e.target;
+  if (t.dataset.f) {
+    const s = draft.sources[t.dataset.i];
+    s[t.dataset.f] = t.type === "checkbox" ? t.checked : t.value;
+    return;
+  }
+  if (!t.name || t.name === "foundFrom") return;
+  if (t.name === "enabled") { draft.enabled = t.checked; return; }
+  draft[t.name] = t.value;
+  if (t.name === "prefix") draft.prefixTouched = true;
+  if (draft.isNew && t.name === "name") {
+    draft.id = slug(t.value);
+    const taken = new Set(S.projects.map((p) => p.id));
+    for (let i = 2; taken.has(draft.id); i++) draft.id = `${slug(t.value).slice(0, 36)}-${i}`;
+    $("#idPreview").textContent = draft.id || "—";
+    if (!draft.prefixTouched) { draft.prefix = initials(t.value); $("#projForm").elements.prefix.value = draft.prefix; }
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.id === "srcUrl" && e.key === "Enter") { e.preventDefault(); document.querySelector('[data-s="checkSrc"]')?.click(); }
+});
+
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("#settingsView")) return;
+  const edit = e.target.closest("[data-edit]");
+  if (edit) { editDraft(edit.dataset.edit); renderSettings(); return; }
+  const rm = e.target.closest("[data-rm]");
+  if (rm && draft) {
+    const s = draft.sources[rm.dataset.rm];
+    if (!s.isNew && !confirm(`Stop reading ${s.view?.name || s.id}? Its messages and tickets stay; it just isn't read any more.`)) return;
+    draft.sources.splice(Number(rm.dataset.rm), 1);
+    renderSettings(); return;
+  }
+  const b = e.target.closest("[data-s]");
+  if (!b) return;
+  try {
+    switch (b.dataset.s) {
+      case "newProject": newDraft(); renderSettings(); break;
+      case "cancelEdit": draft = null; found = null; renderSettings(); break;
+      case "checkSrc": {
+        const url = $("#srcUrl").value.trim();
+        if (!url) { showErr("Paste a link first."); break; }
+        checking = true; found = null; showErr(""); renderSettings();
+        try {
+          found = { ...(await api("/api/sources/check", { method: "POST", body: JSON.stringify({ url }) })), pasted: url };
+          // Your username on the same kind of site is usually the same as on this project's other sources.
+          const same = [draft, ...S.projects].flatMap((p) => p.sources).find((s) => s.kind === found.kind && s.developer);
+          found.developer = same?.developer || "";
+        } catch (err) { checking = false; renderSettings(); $("#srcUrl").value = url; showErr(err.message); break; }
+        checking = false; renderSettings(); break;
+      }
+      case "addSrc": {
+        const from = document.querySelector('input[name="foundFrom"]:checked')?.value;
+        const s = { ...found.source, id: freeSourceId(found.kind, found.fingerprint), kind: found.kind, view: { name: found.name, url: found.url }, isNew: true,
+          developer: $("#foundDev").value.trim(), enabled: true, ...(from === "today" ? { since: new Date().toISOString().slice(0, 10) } : {}) };
+        draft.sources.push(s); found = null; renderSettings(); break;
+      }
+      case "dropSrc": found = null; renderSettings(); break;
+      case "deleteProject":
+        if (!confirm(`Delete ${draft.name}? It has no tickets or messages yet.`)) break;
+        S = await api(`/api/projects/${encodeURIComponent(draft.id)}`, { method: "DELETE" });
+        draft = null; await load(); renderSettings(); toast("Project deleted"); break;
+      case "logout":
+        await api("/api/logout", { method: "POST" });
+        location.href = "/login"; break;
+      case "checkLogin": {
+        const out = $("#loginOut"); out.textContent = "Asking the Claude CLI…"; out.className = "small muted";
+        const r = await api("/api/claude/status");
+        out.className = `small ${r.ok ? "ok" : "bad"}`;
+        out.textContent = r.ok ? `Signed in as ${r.email || "?"}${r.org ? ` (${r.org})` : ""}${r.configDir ? ` from ${r.configDir}` : ""}.`
+          : r.error || (r.configDir ? `Not signed in for ${r.configDir}. Run claude with CLAUDE_CONFIG_DIR set to it and type /login.` : "Not signed in. Run claude and type /login.");
+        break;
+      }
+    }
+  } catch (err) { showErr(err.message); toast(err.message); }
+});
+
+document.addEventListener("submit", async (e) => {
+  if (e.target.id === "projForm") {
+    e.preventDefault();
+    if (!draft.name?.trim()) { showErr("The project needs a name."); return; }
+    if (found) { showErr(`Add or cancel the source you checked (${found.name}) first.`); return; }
+    const body = { ...draft, sources: draft.sources.map(({ kind, view, isNew, ...s }) => (isNew ? { ...s, checked: view } : s)) };
+    try {
+      S = await api(`/api/projects/${encodeURIComponent(draft.id)}`, { method: "PUT", body: JSON.stringify(body) });
+      const name = draft.name; draft = null;
+      await load(); renderSettings();
+      toast(`Saved ${name}.`);
+    } catch (err) { showErr(err.message); }
+  }
+  if (e.target.id === "claudeForm") {
+    e.preventDefault();
+    const f = e.target.elements;
+    try {
+      S = await api("/api/settings/claude", { method: "PUT", body: JSON.stringify({ model: f.model.value, batchSize: f.batchSize.value, configDir: f.configDir.value }) });
+      toast("Claude settings saved."); renderSettings();
+    } catch (err) { toast(err.message); }
+  }
+});

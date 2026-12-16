@@ -1,0 +1,13 @@
+Feedbackkeeper
+Copyright 2026 The Feedbackkeeper authors (https://github.com/thomassidor/feedbackkeeper)
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository also contains work by others, under their own licences:
+
+- public/fonts/instrument-sans-*.woff2: Instrument Sans,
+  Copyright 2022 The Instrument Sans Project Authors, SIL Open Font License 1.1
+  (public/fonts/OFL-instrument-sans.txt).
+- public/fonts/jetbrains-mono-*.woff2: JetBrains Mono,
+  Copyright 2020 The JetBrains Mono Project Authors, SIL Open Font License 1.1
+  (public/fonts/OFL-jetbrains-mono.txt).

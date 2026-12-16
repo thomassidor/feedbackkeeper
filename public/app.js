@@ -1,0 +1,578 @@
+const TYPES = { bug: "Bug", change: "Change", feature: "New feature" };
+// Each type has a shape as well as a colour, so it never relies on colour alone (docs/design.md).
+const SHAPE = { bug: "◆", change: "●", feature: "▲" };
+const STATUSES = { open: "Open", needs_info: "Needs info", planned: "Planned", done: "Done", upstream: "Upstream", wont_do: "Won't do" };
+const CLOSED = new Set(["done", "wont_do"]);
+const RANK = { open: 0, needs_info: 1, planned: 2, upstream: 3, done: 4, wont_do: 5 };
+const TRANK = { bug: 0, change: 1, feature: 2 };
+const SRC_LABEL = { discourse: "Forum", github: "GitHub", gitlab: "GitLab", pasted: "Pasted" };
+// Posts and tickets from before version 3 name their source by id; these were the ids then.
+
+let items = new Map(), cfg = {}, job = {}, pending = 0, projects = [];
+let projectFilter = "all";             // "all" or a project id: scopes the list, releases, queue and header
+try { projectFilter = localStorage.getItem("fk.project") || "all"; } catch {}
+let sel = null, typeFilter = "all", tagFilter = "all", sourceFilter = "all", releaseFilter = "all";
+const details = new Map();            // id -> item with original post text
+let fresh = { created: new Set(), updated: new Set() };
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+try { const v = localStorage.getItem("fk.showClosed") || localStorage.getItem("fd.showClosed"); if (v) $("#showClosed").checked = v === "1"; } catch {}
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2600); }
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const body = await res.json().catch(() => ({}));
+  // Logged out (the desk restarted, or the session ran out): back to the login page, then here again.
+  if (res.status === 401 && body.login) { location.href = `/login?next=${encodeURIComponent(location.pathname + location.hash)}`; throw new Error("Log in first."); }
+  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  return body;
+}
+
+/* ---------- helpers ---------- */
+const projectById = (id) => projects.find((p) => p.id === id) || { id, name: id, tagLabel: "tags", sources: [] };
+const projectOf = (it) => projectById(it.project);
+const curProject = () => (projectFilter === "all" ? null : projectById(projectFilter));
+const inProject = (it) => projectFilter === "all" || it.project === projectFilter;
+const scoped = () => [...items.values()].filter(inProject);
+const multi = () => projects.length > 1 && projectFilter === "all";
+const kindOfPost = (p) => p.kind || "pasted";
+// Where an image came from: a forum post, an issue, or attached here.
+function imageFrom(im) {
+  if (im.post) return `Post #${im.post}`;
+  const kind = im.kind || (/(^|\/)github:/.test(im.postKey || "") ? "github" : im.postKey ? "discourse" : null);
+  return kind ? SRC_LABEL[kind] : "Attached here";
+}
+// Tags; tickets without any use the parts of their area ("Clock · Settings").
+function tagsOf(it) {
+  if (Array.isArray(it.tags) && it.tags.length) return it.tags;
+  return String(it.area || "").split(/\s*·\s*/).map((s) => s.replace(/\s*\(new [^)]*\)\s*$/i, "").trim()).filter(Boolean);
+}
+// The kinds of source a ticket's messages came from (discourse, github, gitlab, pasted).
+function sourcesOf(it) {
+  const s = new Set((it.posts || []).map(kindOfPost));
+  if (!s.size) s.add(it.source?.kind || "pasted");
+  return s;
+}
+function postLabel(p) {
+  const kind = kindOfPost(p);
+  if (kind === "github" || kind === "gitlab") return `${kind === "github" ? "GH" : "GL"} ${p.pr ? "PR " : ""}#${p.n}${p.sub ? " · comment" : ""}`;
+  if (kind === "pasted") return "pasted";
+  return p.topic ? `#${p.n} · ${p.thread || "topic " + p.topic}` : `#${p.n}`;
+}
+function sortKey(it) { return it.firstPost ?? 9000 + Date.parse(it.createdAt || 0) / 1e12; }
+// Newest first, comparing the numeric parts so 1.10.0 sorts above 1.9.2.
+const cmpRelease = (a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: "base" });
+// Each project numbers its own releases, so a release is keyed by project and version: "myapp|1.2.0".
+const relKey = (it) => (it.release ? `${it.project}|${it.release}` : "");
+const relParts = (key) => { const i = key.indexOf("|"); return { project: key.slice(0, i), version: key.slice(i + 1) }; };
+const relName = (key) => { const { project, version } = relParts(key); return multi() ? `${projectById(project).name} ${version}` : version; };
+const projectOrder = (id) => { const i = projects.findIndex((p) => p.id === id); return i < 0 ? 99 : i; };
+const releases = () => [...new Set(scoped().map(relKey).filter(Boolean))].sort((a, b) => {
+  const x = relParts(a), y = relParts(b);
+  return (projectOrder(x.project) - projectOrder(y.project)) || cmpRelease(x.version, y.version);
+});
+// The versions of one project, for the release picker on its tickets.
+const projectReleases = (id) => [...new Set([...items.values()].filter((it) => it.project === id).map((it) => it.release).filter(Boolean))].sort(cmpRelease);
+const relTagHtml = (it) => it.release ? `<button class="tag reltag${relKey(it) === releaseFilter ? " on" : ""}" data-r="${esc(relKey(it))}" title="Show all tickets in ${esc(projectOf(it).name)} ${esc(it.release)}">${esc(it.release)}</button>` : "";
+const tagsHtml = (it) => relTagHtml(it) + tagsOf(it).map((w) => `<button class="tag${w === tagFilter ? " on" : ""}" data-w="${esc(w)}" title="Show all ${esc(w)} tickets">${esc(w)}</button>`).join("");
+
+/* ---------- Claude Code brief ---------- */
+function imgLines(it) {
+  return (it.images || []).map((im) => {
+    const where = im.path ? `\`${im.path}\`` : "";
+    const url = im.url ? ` (${im.url})` : "";
+    const from = im.post ? ` — post #${im.post}` : im.assetFile ? " — attached here" : "";
+    return `- ${im.caption || "Image"}${from}: ${where || im.url}${where ? url : ""}`;
+  });
+}
+function handoffMd(it) {
+  const L = [];
+  L.push(`## [${TYPES[it.type] || it.type}] ${it.area ? it.area + ": " : ""}${it.title}`, "");
+  const project = projectOf(it);
+  L.push(`- **ID:** ${it.id} · **Project:** ${project.repoUrl ? `${project.name} ([repo](${project.repoUrl}))` : project.name}  `);
+  L.push(`- **Type:** ${TYPES[it.type] || it.type} · **Status:** ${STATUSES[it.status] || it.status}${it.release ? " · **Release:** " + it.release : ""}${it.area ? " · **Area:** " + it.area : ""}  `);
+  if (it.source) L.push(`- **Source:** ${it.source.url ? `[${it.source.name}](${it.source.url})` : it.source.name}  `);
+  if (it.reporters?.length) L.push(`- **Reported by:** ${it.reporters.join(", ")}`);
+  L.push("");
+  if (it.notes?.trim()) L.push("### Notes from the developer (take these as the brief)", it.notes.trim(), "");
+  L.push("### What users reported", it.summary || "—", "");
+  if (it.threadStatus) L.push("### Status in the thread", it.threadStatus, "");
+  if (it.task) L.push("### Suggested task", it.task, "");
+  if (it.criteria?.length) { L.push("### Acceptance criteria"); it.criteria.forEach((c) => L.push(`- [ ] ${c}`)); L.push(""); }
+  if (it.images?.length) {
+    L.push("### Images", "_Saved locally; open them with the Read tool. URLs are the originals._");
+    L.push(...imgLines(it), "");
+  }
+  if (it.posts?.length) {
+    L.push("### Messages (original text)");
+    for (const p of it.posts) {
+      L.push(`#### ${postLabel(p)} — ${p.author}${p.role === "developer" ? " (developer)" : ""}, ${p.date}${p.url ? ` · [link](${p.url})` : ""}`);
+      if (p.gist) L.push(`_${p.gist}_`);
+      if (p.original) {
+        const text = p.original.length > 3000 ? p.original.slice(0, 3000) + " …" : p.original;
+        L.push("", text.split("\n").map((l) => "> " + l).join("\n"));
+      }
+      L.push("");
+    }
+  }
+  return L.join("\n");
+}
+function briefMd(list) {
+  const ids = [...new Set(list.map((it) => it.project))];
+  const one = ids.length === 1 ? projectById(ids[0]) : null;
+  const head = [`# ${one ? one.name : "Multi-project"} feedback handoff`, "",
+    `${list.length} ticket${list.length === 1 ? "" : "s"} from Feedbackkeeper, ${new Date().toISOString().slice(0, 10)}. ${one ? (one.repoUrl ? `Repo: ${one.repoUrl}` : "") : `Projects: ${ids.map((id) => `${projectById(id).name} (${projectById(id).repoUrl})`).join(", ")}. Each ticket names its project.`}`,
+    "", "Work through the tickets in order. For each: read the notes and the original messages, look at the images, find the relevant code, make the change, and check it against the acceptance criteria. Ask me before changing anything outside a ticket's scope.", "", "---", ""];
+  return head.join("\n") + list.map(handoffMd).join("\n---\n\n");
+}
+async function detailOf(id) {
+  if (!details.has(id)) details.set(id, await api(`/api/items/${id}`));
+  return details.get(id);
+}
+
+/* ---------- list ---------- */
+function visible() {
+  const q = $("#q").value.trim().toLowerCase();
+  const showClosed = $("#showClosed").checked;
+  return scoped().filter((it) => {
+    if (!showClosed && CLOSED.has(it.status)) return false;
+    if (typeFilter !== "all" && it.type !== typeFilter) return false;
+    if (tagFilter !== "all" && !tagsOf(it).includes(tagFilter)) return false;
+    if (sourceFilter !== "all" && !sourcesOf(it).has(sourceFilter)) return false;
+    if (releaseFilter === "none" ? it.release : releaseFilter !== "all" && relKey(it) !== releaseFilter) return false;
+    if (q && !`${it.id} ${it.title} ${it.area} ${it.release || ""} ${(it.reporters || []).join(" ")} ${it.summary} ${it.notes}`.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => (RANK[a.status] - RANK[b.status]) || (TRANK[a.type] - TRANK[b.type]) || (sortKey(a) - sortKey(b)));
+}
+function renderFilters() {
+  const showClosed = $("#showClosed").checked;
+  const base = scoped().filter((it) => showClosed || !CLOSED.has(it.status))
+    .filter((it) => sourceFilter === "all" || sourcesOf(it).has(sourceFilter));
+  const n = (t) => base.filter((it) => (t === "all" || it.type === t) && (tagFilter === "all" || tagsOf(it).includes(tagFilter))).length;
+  $("#typeChips").innerHTML = ["all", "bug", "change", "feature"].map((t) =>
+    `<button class="chip" data-t="${t}" aria-pressed="${typeFilter === t}">${t === "all" ? "All" : `<span class="shape s-${t}" aria-hidden="true">${SHAPE[t]}</span>${TYPES[t]}`} <span class="n">${n(t)}</span></button>`).join("");
+  const wc = new Map();
+  base.filter((it) => typeFilter === "all" || it.type === typeFilter).forEach((it) => tagsOf(it).forEach((w) => wc.set(w, (wc.get(w) || 0) + 1)));
+  const allW = [...new Set(scoped().flatMap(tagsOf))].sort((a, b) => a.localeCompare(b));
+  if (tagFilter !== "all" && !allW.includes(tagFilter)) tagFilter = "all";
+  $("#tagSel").innerHTML = `<option value="all">All ${esc(curProject()?.tagLabel || "tags")}</option>` + allW.map((w) => `<option value="${esc(w)}">${esc(w)} (${wc.get(w) || 0})</option>`).join("");
+  $("#tagSel").value = tagFilter;
+  // The source filter lists the kinds of source this view's tickets came from.
+  const kinds = [...new Set(scoped().flatMap((it) => [...sourcesOf(it)]))].sort((a, b) => Object.keys(SRC_LABEL).indexOf(a) - Object.keys(SRC_LABEL).indexOf(b));
+  if (sourceFilter !== "all" && !kinds.includes(sourceFilter)) sourceFilter = "all";
+  $("#sourceSel").innerHTML = `<option value="all">All sources</option>` + kinds.map((k) => `<option value="${k}">${k === "pasted" ? "Pasted / ideas" : SRC_LABEL[k]}</option>`).join("");
+  $("#sourceSel").value = sourceFilter;
+  const rel = releases();
+  if (releaseFilter !== "all" && releaseFilter !== "none" && !rel.includes(releaseFilter)) releaseFilter = "all";
+  const rc = (r) => base.filter((it) => (r === "none" ? !it.release : relKey(it) === r)).length;
+  $("#releaseSel").innerHTML = `<option value="all">All releases</option><option value="none">No release (${rc("none")})</option>` +
+    rel.map((r) => `<option value="${esc(r)}">${esc(relName(r))} (${rc(r)})</option>`).join("");
+  $("#releaseSel").value = releaseFilter;
+  // On phones the dropdowns sit behind a Filters button; its badge says how many are set.
+  const set = [tagFilter, sourceFilter, releaseFilter].filter((f) => f !== "all").length + (showClosed ? 1 : 0);
+  $("#filtN").textContent = set; $("#filtN").hidden = !set;
+}
+function renderList() {
+  renderFilters();
+  const v = visible(), list = $("#list");
+  if (!projects.length) {
+    list.innerHTML = `<li class="empty welcome"><img src="/mark-quiet.svg" width="44" height="44" alt=""><b>Welcome to Feedbackkeeper.</b> Add a project and where its feedback comes from (a forum thread, GitHub or GitLab issues) to get started.<br><a class="btn primary" href="#settings">Set up a project</a></li>`;
+    $("#detail").innerHTML = "";
+    return;
+  }
+  if (!scoped().length) { list.innerHTML = `<li class="empty">No ${curProject() ? esc(curProject().name) + " " : ""}tickets yet. Press Sync to fetch new feedback.</li>`; return; }
+  if (!v.length) { list.innerHTML = `<li class="empty">Nothing matches these filters.</li>`; return; }
+  list.innerHTML = v.map((it) => `
+    <li class="item t-${it.type}" role="option" data-id="${esc(it.id)}" aria-selected="${sel === it.id}" tabindex="0">
+      <span class="stripe"></span>
+      <div style="min-width:0">
+        <div class="ttl">${esc(it.title)}</div>
+        <div class="meta">
+          <span class="pill s-${it.status}">${STATUSES[it.status] || it.status}</span>
+          ${multi() ? `<span class="projtag">${esc(projectOf(it).name)}</span>` : ""}
+          ${tagsHtml(it)}
+          <span class="mono">${it.firstPost ? "#" + it.firstPost : (k => k ? SRC_LABEL[k] : it.posts?.[0]?.role === "developer" ? "idea" : "pasted")([...sourcesOf(it)].find((k) => k !== "pasted"))}</span>
+          ${fresh.created.has(it.id) ? `<span class="flag new">new</span>` : fresh.updated.has(it.id) ? `<span class="flag new">updated</span>` : ""}
+          ${it.suggestion ? `<span class="flag sugg">◆ suggests ${esc(STATUSES[it.suggestion.status])}</span>` : ""}
+          ${it.notes?.trim() ? `<span class="flag">✎ notes</span>` : ""}
+          ${it.queued ? `<span class="flag">● queued</span>` : ""}
+          ${it.handedOffAt ? `<span class="flag" style="color:var(--ok)">↗ handed off</span>` : ""}
+        </div>
+      </div>
+    </li>`).join("");
+}
+function renderProjects() {
+  const s = $("#projectSel");
+  s.hidden = projects.length < 2;
+  s.innerHTML = (projects.length > 1 ? `<option value="all">All projects</option>` : "") +
+    projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${[...items.values()].filter((it) => it.project === p.id && !CLOSED.has(it.status)).length})</option>`).join("");
+  s.value = projectFilter;
+  $("#pasteProject").innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+}
+// One source's bit of the header: its kind, linked (its full name on hover), and how far it has been read.
+function sourceLine(s, i, all) {
+  const twin = all.some((o) => o !== s && o.kind === s.kind);
+  const label = `${SRC_LABEL[s.kind] || s.kind}${twin ? ` (${s.id})` : ""}`;
+  const link = s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.name)}">${esc(label)}</a>` : `<span title="${esc(s.name)}">${esc(label)}</span>`;
+  const where = s.upTo ? `up to #${s.upTo}` : s.syncedAt ? `synced ${new Date(s.syncedAt).toLocaleString()}` : "not synced yet";
+  return `${link} ${s.enabled ? where : "(off)"}`;
+}
+function renderHeader() {
+  renderProjects();
+  const all = scoped();
+  const open = all.filter((i) => !CLOSED.has(i.status)).length;
+  const project = curProject();
+  const bits = [`${open} open of ${all.length}`];
+  if (project) bits.push(...project.sources.map(sourceLine));
+  else bits.push(`${projects.length} projects`);
+  $("#sub").innerHTML = (cfg?.demo ? `<span class="demotag" title="Made-up projects and feedback. Changes are thrown away when the demo stops.">Demo</span> ` : "") + bits.join(" · ");
+  const q = all.filter((i) => i.queued).length;
+  $("#qn").textContent = q;
+  $("#qlabel").textContent = `ticket${q === 1 ? "" : "s"} queued for Claude Code`;
+  $("#queueBar").hidden = !q;
+  const b = $("#syncBtn");
+  b.disabled = !!job.running; b.classList.toggle("busy", !!job.running);
+  b.textContent = job.running ? "Syncing…" : pending ? `Sync (${pending} waiting)` : "Sync";
+  $("#pasteBtn").disabled = !!job.running;
+}
+
+/* ---------- detail ---------- */
+let noteTimer = null, noteDirty = false;
+async function renderDetail(force) {
+  const d = $("#detail");
+  const base = sel && items.get(sel);
+  $("#main").classList.toggle("showing", !!base);
+  if (!projects.length) { d.innerHTML = ""; return; }
+  if (!base) { d.innerHTML = `<div class="blank">Pick a ticket to read the context, add your notes and copy a brief for Claude Code.</div>`; return; }
+  const notesEl = d.querySelector("#notes");
+  if (!force && notesEl && notesEl.dataset.id === base.id && (document.activeElement === notesEl || noteDirty)) return;
+  let it;
+  try { it = { ...(await detailOf(base.id)), ...base, posts: (await detailOf(base.id)).posts }; }
+  catch (e) { d.innerHTML = `<div class="blank">Couldn't load this ticket: ${esc(e.message)}</div>`; return; }
+  if (sel !== base.id) return;
+  const scroll = d.scrollTop;
+  d.innerHTML = `
+    <div class="dhead">
+      <button class="btn back" id="back">← All tickets</button>
+      <div class="ctrls">
+        <select class="sel t-${it.type}" id="typeSel" aria-label="Type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === it.type ? "selected" : ""}>${SHAPE[k]} ${v}</option>`).join("")}</select>
+        <select class="sel" id="statusSel" aria-label="Status">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${k === it.status ? "selected" : ""}>${v}</option>`).join("")}</select>
+        <select class="sel relin" id="releasePick" aria-label="Release" title="The release this went into or goes into">
+          <option value="">No release</option>
+          ${projectReleases(it.project).map((r) => `<option value="${esc(r)}" ${r === it.release ? "selected" : ""}>${esc(r)}</option>`).join("")}
+          <option value="__new">+ New release…</option>
+        </select>
+        <span class="mono" style="color:var(--faint)">${esc(it.id)}</span>
+      </div>
+      ${it.suggestion ? `<div class="suggest"><span>Claude suggests <b>${esc(STATUSES[it.suggestion.status])}</b>${it.suggestion.reason ? ": " + esc(it.suggestion.reason) : ""}</span>
+        <button class="btn" data-sugg="1">Accept</button><button class="linkbtn" data-sugg="0">Dismiss</button></div>` : ""}
+      <h2>${esc(it.title)}</h2>
+      <div class="tags">${tagsHtml(it)}</div>
+      <div class="src"><b>${esc(projectOf(it).name)}</b> · ${it.source ? (it.source.url ? `<a href="${esc(it.source.url)}" target="_blank" rel="noopener">${esc(it.source.name)}</a>` : esc(it.source.name)) : ""} · from ${esc((it.reporters || []).join(", ") || "—")}</div>
+    </div>
+
+    <section class="blk"><h3>Your notes for Claude Code</h3>
+      <textarea class="notes" id="notes" data-id="${esc(it.id)}" placeholder="Decisions, constraints, the approach you want, what to leave alone…"></textarea>
+      <div class="savehint" id="savehint">${it.handedOffAt ? "Handed off " + new Date(it.handedOffAt).toLocaleString() : ""}</div>
+    </section>
+
+    <section class="blk"><h3>What users reported</h3><p>${esc(it.summary)}</p></section>
+    ${it.threadStatus ? `<section class="blk"><h3>Status in the thread</h3><p class="callout">${esc(it.threadStatus)}</p></section>` : ""}
+    ${it.task || it.criteria?.length ? `<section class="blk"><h3>Suggested task</h3>${it.task ? `<p>${esc(it.task)}</p>` : ""}${it.criteria?.length ? `<ul class="crit">${it.criteria.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}</section>` : ""}
+
+    <section class="blk"><h3>Images · ${(it.images || []).length}</h3>
+      <div class="imgs">
+        ${(it.images || []).map((im) => `<a class="img" href="${esc(im.local || im.url)}" target="_blank" rel="noopener">
+          <div class="thumb">${im.local ? `<img src="${esc(im.local)}" alt="${esc(im.caption)}" loading="lazy">` : `not downloaded · open ↗`}</div>
+          <div class="cap"><span>${esc(im.caption || "Image")}</span><span>${esc(imageFrom(im))}</span></div></a>`).join("")}
+        <label class="img attach" for="attachIn">+ Attach a screenshot<br><span style="font-size:11.5px">PNG, JPG or WebP</span><input id="attachIn" type="file" accept="image/*" hidden></label>
+      </div>
+    </section>
+
+    <section class="blk" ${(it.posts || []).length ? "" : "hidden"}><h3>Messages</h3>
+      <ul class="timeline">${(it.posts || []).map((p) => `
+        <li class="${p.role === "developer" ? "dev" : ""}">
+          <div class="who"><span class="srcbadge">${SRC_LABEL[kindOfPost(p)]}</span>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="mono">${esc(postLabel(p))} ↗</a>` : `<span class="mono">${esc(postLabel(p))}</span>`} · <b>${esc(p.author)}</b>${p.role === "developer" ? " (you)" : ""} · ${esc(p.date)}</div>
+          <div>${esc(p.gist)}</div>
+          ${p.original ? `<details class="orig"><summary>Original text</summary><pre>${esc(p.original)}</pre></details>` : ""}
+        </li>`).join("")}</ul>
+    </section>
+
+    <details class="prev"><summary>Preview the Claude Code brief</summary><pre class="md" id="mdprev"></pre></details>
+
+    <div class="actions">
+      <button class="btn primary" id="openOne" title="Start a new Claude Code session${projectOf(it).repoPath ? " in " + esc(projectOf(it).repoPath) : ""} with this brief typed in">Open in Claude Code</button>
+      <button class="btn" id="copyOne">Copy for Claude Code</button>
+      <button class="btn" id="dlOne">Download .md</button>
+      <button class="btn" id="queueOne">${it.queued ? "Remove from queue" : "Add to queue"}</button>
+      <button class="btn" id="markOne">${it.handedOffAt ? "Clear handed off" : "Mark handed off"}</button>
+    </div>`;
+  const n = d.querySelector("#notes");
+  n.value = noteDirty && notesEl?.dataset.id === it.id ? notesEl.value : it.notes || "";
+  d.querySelector("#mdprev").textContent = handoffMd({ ...it, notes: n.value });
+  d.scrollTop = force ? 0 : scroll;
+}
+
+/* ---------- releases view ---------- */
+const GROUPS = [["bug", "Bug fixes"], ["change", "Changes"], ["feature", "New features"]];
+const ONE = { bug: "bug fix", change: "change", feature: "new feature" };
+const relItems = (r) => [...items.values()].filter((it) => relKey(it) === r)
+  .sort((a, b) => (TRANK[a.type] - TRANK[b.type]) || (RANK[a.status] - RANK[b.status]) || (sortKey(a) - sortKey(b)));
+function releaseNotesMd(r) {
+  const list = relItems(r), L = [`## ${relParts(r).version}`, ""];
+  for (const [t, label] of GROUPS) {
+    const g = list.filter((it) => it.type === t && it.status !== "wont_do");
+    if (!g.length) continue;
+    L.push(`### ${label}`, ...g.map((it) => `- ${tagsOf(it).length ? tagsOf(it).join(", ") + ": " : ""}${it.title}${it.status === "done" ? "" : ` _(${STATUSES[it.status] || it.status})_`}`), "");
+  }
+  return L.join("\n");
+}
+function rvRow(it) {
+  return `<button class="rvrow t-${it.type}" data-open="${esc(it.id)}" title="Open this ticket">
+    <span class="stripe"></span>
+    <span class="rvttl">${esc(it.title)}</span>
+    <span class="rvmeta"><span class="pill s-${it.status}">${STATUSES[it.status] || it.status}</span>${multi() ? `<span class="projtag">${esc(projectOf(it).name)}</span>` : ""}${tagsOf(it).map((w) => `<span class="wt">${esc(w)}</span>`).join("")}<span class="mono">${esc(it.id)}</span></span>
+  </button>`;
+}
+function renderReleases() {
+  const v = $("#releasesView"), rel = releases();
+  const unplanned = scoped().filter((it) => !it.release && it.status === "planned")
+    .sort((a, b) => (TRANK[a.type] - TRANK[b.type]) || (sortKey(a) - sortKey(b)));
+  if (!rel.length && !unplanned.length) { v.innerHTML = `<div class="blank">No releases yet. Open a ticket and pick <b>+ New release…</b> next to its status to tag it.</div>`; return; }
+  const cards = rel.map((r) => {
+    const list = relItems(r);
+    const left = list.filter((it) => !CLOSED.has(it.status)).length;
+    const counts = GROUPS.map(([t, label]) => [t, label.toLowerCase(), list.filter((it) => it.type === t).length]).filter((x) => x[2]);
+    return `<article class="rvcard">
+      <header class="rvhead">
+        <h2>${esc(relName(r))}</h2>
+        <span class="pill ${left ? "s-planned" : "s-done"}">${left ? `${left} of ${list.length} to do` : "Shipped"}</span>
+        <span class="rvcounts">${counts.map(([t, label, n]) => `<span class="c-${t}">${n} ${n === 1 ? ONE[t] : label}</span>`).join(" · ")}</span>
+        <span class="rvbtns">
+          <button class="linkbtn" data-relnotes="${esc(r)}" title="Copy the release notes as markdown">Copy notes</button>
+          <button class="linkbtn" data-relfilter="${esc(r)}" title="Show these tickets in the ticket list">Show in list</button>
+        </span>
+      </header>
+      ${GROUPS.map(([t, label]) => { const g = list.filter((it) => it.type === t); return g.length ? `<h3>${label}</h3><div class="rvlist">${g.map(rvRow).join("")}</div>` : ""; }).join("")}
+    </article>`;
+  });
+  if (unplanned.length) cards.push(`<article class="rvcard faded">
+      <header class="rvhead"><h2>Planned, no release yet</h2><span class="rvcounts">${unplanned.length} ticket${unplanned.length === 1 ? "" : "s"}</span></header>
+      <div class="rvlist">${unplanned.map(rvRow).join("")}</div>
+    </article>`);
+  v.innerHTML = `<p class="rvintro muted">${rel.length} release${rel.length === 1 ? "" : "s"}, newest first. Tag tickets from the release picker next to a ticket's status.</p>` + cards.join("");
+}
+let view = "tickets";
+function setView() {
+  const was = view;
+  view = location.hash === "#releases" ? "releases" : location.hash === "#settings" ? "settings" : "tickets";
+  $("#main").hidden = view !== "tickets";
+  $("#releasesView").hidden = view !== "releases";
+  $("#settingsView").hidden = view !== "settings";
+  for (const [id, v] of [["#viewTickets", "tickets"], ["#viewReleases", "releases"], ["#viewSettings", "settings"]]) {
+    if (view === v) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
+  }
+  if (view === "releases") renderReleases();
+  // The settings page keeps what you're typing: it's only drawn when you open it (settings.js redraws it after a save).
+  if (view === "settings" && was !== "settings") renderSettings();
+}
+window.addEventListener("hashchange", async () => { await flushNotes(); setView(); });
+function showTickets() { if (location.hash) history.pushState(null, "", location.pathname + location.search); setView(); }
+
+/* ---------- writes ---------- */
+async function patch(id, data) {
+  const updated = await api(`/api/items/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  items.set(id, updated);
+  if (details.has(id)) details.set(id, { ...details.get(id), ...updated, posts: details.get(id).posts });
+  return updated;
+}
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+// navigator.clipboard only exists in secure contexts (https or localhost); the desk is served over plain
+// http from the NAS, so fall back to the older execCommand copy, which still works there.
+function legacyCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+  document.body.appendChild(ta);
+  ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+async function copy(text, done = "Copied. Paste it into Claude Code.") {
+  let ok = false;
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = false; }
+  }
+  if (!ok) ok = legacyCopy(text);
+  if (ok) toast(done);
+  else { download("brief.md", text); toast("Clipboard blocked, so it was downloaded instead."); }
+}
+// Starts a new session in the Claude desktop app (Code tab) with the brief typed in, ready to send.
+async function openInClaude(name, text, project) {
+  const r = await api("/api/handoff", { method: "POST", body: JSON.stringify({ name, markdown: text, project }) });
+  location.href = r.url;
+  toast(r.inline ? "Opening Claude Code. Check the brief, then send it." : "Opening Claude Code. The brief is long, so Claude will read it from data/briefs/.");
+}
+async function flushNotes() {
+  const n = $("#notes"); if (!n || !noteDirty) return;
+  const id = n.dataset.id, val = n.value; noteDirty = false; clearTimeout(noteTimer);
+  if ((items.get(id)?.notes || "") === val) return;
+  $("#savehint").textContent = "Saving…";
+  try { await patch(id, { notes: val }); if ($("#notes")?.dataset.id === id) $("#savehint").textContent = "Saved"; }
+  catch (e) { toast("Couldn't save notes: " + e.message); }
+}
+const queued = () => scoped().filter((i) => i.queued).sort((a, b) => (TRANK[a.type] - TRANK[b.type]) || (sortKey(a) - sortKey(b)));
+async function queuedDetails() { const out = []; for (const q of queued()) out.push({ ...(await detailOf(q.id)), ...q, posts: (await detailOf(q.id)).posts }); return out; }
+
+document.addEventListener("click", async (e) => {
+  const open = e.target.closest("[data-open]");
+  if (open) { sel = open.dataset.open; showTickets(); renderList(); renderDetail(true); return; }
+  const rf = e.target.closest("[data-relfilter]");
+  if (rf) { releaseFilter = rf.dataset.relfilter; tagFilter = "all"; $("#showClosed").checked = true; sel = null; showTickets(); renderList(); renderDetail(); return; }
+  const rn = e.target.closest("[data-relnotes]"); if (rn) { await copy(releaseNotesMd(rn.dataset.relnotes), "Release notes copied."); return; }
+  const chip = e.target.closest(".chip"); if (chip) { typeFilter = chip.dataset.t; renderList(); return; }
+  const rtag = e.target.closest(".reltag"); if (rtag) { e.stopPropagation(); releaseFilter = releaseFilter === rtag.dataset.r ? "all" : rtag.dataset.r; renderList(); if (sel) renderDetail(); return; }
+  const tag = e.target.closest(".tag"); if (tag) { e.stopPropagation(); tagFilter = tagFilter === tag.dataset.w ? "all" : tag.dataset.w; renderList(); if (sel) renderDetail(); return; }
+  const li = e.target.closest(".item"); if (li) { await flushNotes(); sel = li.dataset.id; renderList(); renderDetail(true); return; }
+  const b = e.target.closest("button"); if (!b) return;
+  const it = sel && items.get(sel);
+  if (b.dataset.sugg && it) {
+    const updated = await api(`/api/items/${it.id}/suggestion`, { method: "POST", body: JSON.stringify({ accept: b.dataset.sugg === "1" }) });
+    items.set(it.id, updated); details.delete(it.id); renderList(); renderDetail(true); renderHeader(); return;
+  }
+  try {
+    switch (b.id) {
+      case "back": await flushNotes(); sel = null; renderList(); renderDetail(); break;
+      case "openOne": await flushNotes(); await openInClaude(`${it.id}-${it.type}`, handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts }), it.project); break;
+      case "openQueue": {
+        // One session works in one repo, so the queue has to be a single project's.
+        const ids = [...new Set(queued().map((it) => it.project))];
+        if (ids.length > 1) { toast(`The queue has tickets from ${ids.map((id) => projectById(id).name).join(" and ")}. Pick one project at the top, then open its queue.`); break; }
+        await flushNotes(); await openInClaude(`${ids[0]}-handoff-${new Date().toISOString().slice(0, 10)}`, briefMd(await queuedDetails()), ids[0]); break;
+      }
+      case "copyOne": await flushNotes(); await copy(handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts })); break;
+      case "dlOne": await flushNotes(); download(`${it.id}-${it.type}.md`, handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts })); break;
+      case "queueOne": await patch(it.id, { queued: !it.queued }); toast(it.queued ? "Removed from queue" : "Added to handoff queue"); renderAll(); break;
+      case "markOne": await patch(it.id, { handedOffAt: it.handedOffAt ? null : new Date().toISOString() }); renderAll(); break;
+      case "copyQueue": await flushNotes(); await copy(briefMd(await queuedDetails())); break;
+      case "dlQueue": await flushNotes(); download(`${curProject()?.id || "feedback"}-handoff-${new Date().toISOString().slice(0, 10)}.md`, briefMd(await queuedDetails())); break;
+      case "doneQueue": { const r = await api("/api/queue/handoff", { method: "POST", body: JSON.stringify({ project: curProject()?.id }) }); await load(); toast(`Marked ${r.changed} ticket(s) handed off`); break; }
+      case "clearQueue": { const r = await api("/api/queue/clear", { method: "POST", body: JSON.stringify({ project: curProject()?.id }) }); await load(); toast(`Cleared ${r.changed} ticket(s) from the queue`); break; }
+      case "syncBtn": await api("/api/sync", { method: "POST", body: "{}" }); openPanel(); poll(); break;
+      case "filtBtn": { const open = $(".filters").classList.toggle("open"); b.setAttribute("aria-expanded", open); break; }
+      case "syncClose": $("#syncPanel").hidden = true; break;
+      case "pasteBtn": if (curProject()) $("#pasteProject").value = curProject().id; $("#pasteDlg").showModal(); $("#pasteText").focus(); break;
+    }
+  } catch (err) { toast(err.message); }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("item")) { e.preventDefault(); e.target.click(); }
+  if (e.key === "Escape" && e.target.id === "releaseIn") { e.target.value = ""; renderDetail(true); }
+});
+document.addEventListener("change", async (e) => {
+  const it = sel && items.get(sel);
+  try {
+    if (e.target.id === "projectSel") {
+      await flushNotes();
+      projectFilter = e.target.value; tagFilter = "all"; releaseFilter = "all";
+      try { localStorage.setItem("fk.project", projectFilter); } catch {}
+      if (sel && !inProject(items.get(sel) || {})) sel = null;
+      renderAll(true); return;
+    }
+    if (e.target.id === "showClosed") { try { localStorage.setItem("fk.showClosed", e.target.checked ? "1" : "0"); } catch {} renderList(); }
+    if (e.target.id === "tagSel") { tagFilter = e.target.value; renderList(); if (sel) renderDetail(); }
+    if (e.target.id === "sourceSel") { sourceFilter = e.target.value; renderList(); }
+    if (e.target.id === "releaseSel") { releaseFilter = e.target.value; renderList(); }
+    if (e.target.id === "releasePick" && it && e.target.value === "__new") {
+      // Swap the dropdown for a text box to name the new release; Enter saves, Escape cancels.
+      const input = Object.assign(document.createElement("input"), { id: "releaseIn", className: "sel relin", placeholder: "e.g. 1.2.0" });
+      input.setAttribute("aria-label", "New release");
+      e.target.replaceWith(input); input.focus();
+    } else if ((e.target.id === "releasePick" || (e.target.id === "releaseIn" && e.target.value.trim())) && it && e.target.value.trim() !== (it.release || "")) {
+      await patch(it.id, { release: e.target.value }); renderAll(true);
+      toast(items.get(it.id).release ? `Tagged ${items.get(it.id).release}` : "Release cleared");
+    }
+    if (e.target.id === "typeSel" && it) { await patch(it.id, { type: e.target.value }); renderAll(true); }
+    if (e.target.id === "statusSel" && it) { await patch(it.id, { status: e.target.value }); renderAll(true); }
+    if (e.target.id === "attachIn" && it && e.target.files[0]) {
+      const f = e.target.files[0]; toast("Uploading…");
+      const res = await fetch(`/api/items/${it.id}/images?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f });
+      if (!res.ok) throw new Error((await res.json()).error);
+      items.set(it.id, await res.json()); details.delete(it.id); renderDetail(true); toast("Screenshot attached");
+    }
+  } catch (err) { toast(err.message); }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "q") renderList();
+  if (e.target.id === "notes") {
+    noteDirty = true; $("#savehint").textContent = "Editing…";
+    const base = items.get(e.target.dataset.id), det = details.get(e.target.dataset.id);
+    if (base) $("#mdprev").textContent = handoffMd({ ...det, ...base, posts: det?.posts || base.posts, notes: e.target.value });
+    clearTimeout(noteTimer); noteTimer = setTimeout(flushNotes, 900);
+  }
+});
+document.addEventListener("focusout", (e) => {
+  if (e.target.id === "notes") flushNotes().then(() => renderList());
+  // Leaving the new-release box empty puts the dropdown back.
+  if (e.target.id === "releaseIn" && !e.target.value.trim()) setTimeout(() => renderDetail(true));
+});
+
+$("#pasteForm").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "ok") return;
+  e.preventDefault();
+  try {
+    await api("/api/paste", { method: "POST", body: JSON.stringify({ project: $("#pasteProject").value, text: $("#pasteText").value, author: $("#pasteAuthor").value, kind: $("#pasteKind").value }) });
+    $("#pasteDlg").close(); $("#pasteText").value = ""; $("#pasteAuthor").value = "";
+    openPanel(); poll();
+  } catch (err) { toast(err.message); }
+});
+
+/* ---------- sync panel ---------- */
+function openPanel() { $("#syncPanel").hidden = false; }
+function renderJob() {
+  $("#syncLog").textContent = (job.log || []).map((l) => `${new Date(l.t).toLocaleTimeString()}  ${l.line}`).join("\n");
+  $("#syncLog").scrollTop = 1e9;
+  $("#syncState").textContent = job.running ? "running…" : job.error ? "stopped with an error" : job.finishedAt ? "finished " + new Date(job.finishedAt).toLocaleTimeString() : "";
+}
+let polling = false;
+async function poll() {
+  if (polling) return; polling = true;
+  try {
+    for (;;) {
+      job = await api("/api/sync"); renderJob(); renderHeader();
+      if (!job.running) break;
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+    if (job.result) fresh = { created: new Set(job.result.created || []), updated: new Set(job.result.updated || []) };
+    details.clear();
+    await load();
+    if (job.result && !job.error) toast(`Sync done: ${job.result.created?.length || 0} new, ${job.result.updated?.length || 0} updated`);
+  } finally { polling = false; }
+}
+
+/* ---------- boot ---------- */
+function renderAll(force) { renderHeader(); renderList(); renderDetail(force); if (view === "releases") renderReleases(); }
+async function load() {
+  const s = await api("/api/state");
+  items = new Map(s.items.map((i) => [i.id, i])); cfg = s.config; job = s.job; pending = s.pending; projects = s.projects;
+  // A new desk has nothing to show yet: start on the settings page, where the first project is set up.
+  if (!projects.length && !location.hash && !load.done) history.replaceState(null, "", "#settings");
+  load.done = true;
+  if (projects.length < 2) projectFilter = projects[0]?.id || "all";
+  else if (projectFilter !== "all" && !projects.some((p) => p.id === projectFilter)) projectFilter = "all";
+  if (sel && !items.has(sel)) sel = null;
+  setView();
+  renderAll();
+  if (job.running) { openPanel(); renderJob(); poll(); }
+}
+load().catch((e) => { $("#list").innerHTML = `<li class="empty">Couldn't reach the local server: ${esc(e.message)}</li>`; });

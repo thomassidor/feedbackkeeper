@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/); while at 0.x, a minor version may break things.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-16
+
+The first public version.
+
+- **Projects and sources**: any number of projects, each reading Discourse topics, categories or
+  tags, GitHub issues (optionally by label, and pull requests; GitHub Enterprise too) and GitLab
+  issues (gitlab.com or your own), plus pasted feedback.
+- **Triage with the Claude CLI**: each new message becomes a ticket (bug, change or new feature)
+  or joins the ticket it's about, with a summary, the state of the thread and a suggested task.
+  Your own edits are never overwritten: a status you set is locked, and Claude can only suggest.
+- **Briefs for Claude Code**: copy, download, or open a session in the project's checkout with the
+  brief typed in; a queue hands off several tickets at once.
+- **Releases**: tag tickets with a version and copy release notes grouped by kind.
+- **Settings page**: projects and their sources (paste a link, **Check**, add), the Claude model,
+  batch size and config folder with **Check login**, and which tokens are set.
+- **Other devices**: listening on the network needs a password (`npm run password`); requests
+  from other websites are refused, and without a password only private host names are answered.
+- **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
+- Docker image and `compose.yaml`; a one-page website in `website/`.
+
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/thomassidor/feedbackkeeper/releases/tag/v0.1.0

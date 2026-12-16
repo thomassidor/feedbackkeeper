@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [18, 20, 22, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      # No npm install: there are no dependencies.
+      - run: npm test
+
+  # The image builds, starts, answers, and has the Claude CLI. Not published from here.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: docker build -t feedbackkeeper:ci .
+      - name: Smoke test
+        run: |
+          docker run --rm feedbackkeeper:ci claude --version
+          docker run -d --name fk -p 127.0.0.1:4321:4321 -e FEEDBACKKEEPER_NO_PASSWORD=1 feedbackkeeper:ci
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:4321/api/state >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4321/api/state | grep -q '"projects":\[\]'
+          curl -fsS http://127.0.0.1:4321/ | grep -q Feedbackkeeper
+          # Without a password or FEEDBACKKEEPER_NO_PASSWORD it refuses to listen on the network.
+          ! docker run --rm feedbackkeeper:ci
+          docker logs fk
+          docker rm -f fk

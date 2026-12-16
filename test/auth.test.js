@@ -1,0 +1,169 @@
+// Who may use the desk: the password on the network, the login gate, and refusing requests from other
+// websites. Starts server.js with different settings. Run with `npm test`.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { hashPassword, checkPassword } from "../lib/auth.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PASSWORD = "correct horse battery";
+const HASH = await hashPassword(PASSWORD);
+
+function start(extra) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-auth-"));
+  const cfg = path.join(dir, "test-config.json");
+  fs.writeFileSync(cfg, "{}");
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(FEEDBACK(DESK|KEEPER)_|HOST$|PORT$)/.test(k)));
+  const port = 4900 + Math.floor(Math.random() * 90);
+  const child = spawn(process.execPath, ["server.js"], { cwd: ROOT, env: { ...clean, FEEDBACKKEEPER_DATA: dir, FEEDBACKKEEPER_CONFIG: cfg, PORT: String(port), ...extra } });
+  let log = "";
+  const ready = new Promise((resolve) => {
+    child.stdout.on("data", (d) => { log += d; if (/Data folder/.test(log)) setTimeout(() => resolve({ ok: true }), 50); });
+    child.stderr.on("data", (d) => (log += d));
+    child.on("exit", (code) => resolve({ ok: false, code }));
+  });
+  // http.request, not fetch: fetch won't send a Host header of our choosing.
+  const call = (method, p, { body, headers = {}, cookie } = {}) => new Promise((resolve, reject) => {
+    const data = body && JSON.stringify(body);
+    const req = http.request({ host: "127.0.0.1", port, path: p, method,
+      headers: { "Content-Type": "application/json", ...(data ? { "Content-Length": Buffer.byteLength(data) } : {}), ...(cookie ? { Cookie: cookie } : {}), ...headers } }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => (text += d));
+      res.on("end", () => {
+        let json = null; try { json = JSON.parse(text); } catch {}
+        const h = res.headers;
+        resolve({ status: res.statusCode, json, text, headers: { get: (k) => { const v = h[k.toLowerCase()]; return v == null ? null : Array.isArray(v) ? v.join(", ") : v; } } });
+      });
+    });
+    req.on("error", reject);
+    req.end(data);
+  });
+  return { ready, call, port, stop: () => child.kill(), log: () => log };
+}
+
+test("password hashes check the password and nothing else", async () => {
+  assert.match(HASH, /^scrypt:32768:8:1:[\w-]+:[\w-]+$/);
+  assert.ok(!HASH.includes("$"), "pastes into docker-compose.yml without escaping");
+  assert.equal(await checkPassword(PASSWORD, HASH), true);
+  assert.equal(await checkPassword("correct horse batterY", HASH), false);
+  assert.equal(await checkPassword(PASSWORD, "not a hash"), false);
+  assert.notEqual(await hashPassword(PASSWORD), HASH, "salted");
+});
+
+test("on the network without a password the desk doesn't start, unless told to", async () => {
+  const a = start({ HOST: "0.0.0.0" });
+  const r = await a.ready;
+  assert.equal(r.ok, false);
+  assert.match(a.log(), /needs a password: run `npm run password`/);
+
+  const b = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: "scrypt:nonsense" });
+  assert.equal((await b.ready).ok, false);
+  assert.match(b.log(), /isn't one this desk made/);
+
+  const c = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_NO_PASSWORD: "1" });
+  try {
+    assert.equal((await c.ready).ok, true, c.log());
+    assert.match(c.log(), /No password: anyone who can reach this address/);
+    assert.equal((await c.call("GET", "/api/settings")).json.server.access.openOnNetwork, true);
+  } finally { c.stop(); }
+});
+
+test("with a password: log in, use the desk, log out", async () => {
+  const s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH });
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    assert.match(s.log(), /Password: on/);
+
+    // Without logging in: the API says 401, pages go to the login page; the login page and its files load.
+    let r = await s.call("GET", "/api/state");
+    assert.equal(r.status, 401);
+    assert.equal(r.json.login, true);
+    r = await s.call("GET", "/");
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.get("location"), "/login");
+    r = await s.call("GET", "/app.js");
+    assert.equal(r.headers.get("location"), "/login?next=%2Fapp.js");
+    for (const f of ["/login", "/login.js", "/style.css", "/favicon.svg", "/fonts/instrument-sans-400.woff2"]) {
+      assert.equal((await s.call("GET", f)).status, 200, f);
+    }
+    assert.equal((await s.call("GET", "/img/../settings.json")).status, 303, "data files stay behind the login");
+
+    // A wrong password, then the right one too soon after: wait.
+    r = await s.call("POST", "/api/login", { body: { password: "nope" } });
+    assert.equal(r.status, 401);
+    assert.equal(r.headers.get("set-cookie"), null);
+    r = await s.call("POST", "/api/login", { body: { password: PASSWORD } });
+    assert.equal(r.status, 429);
+    assert.match(r.json.error, /Try again in \d s/);
+    await new Promise((ok) => setTimeout(ok, 1100));
+
+    r = await s.call("POST", "/api/login", { body: { password: PASSWORD } });
+    assert.equal(r.status, 200);
+    const set = r.headers.get("set-cookie");
+    assert.match(set, /^fk_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
+    const cookie = set.split(";")[0];
+
+    r = await s.call("GET", "/api/state", { cookie });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.projects, []);
+    assert.equal((await s.call("GET", "/", { cookie })).status, 200);
+    assert.equal((await s.call("GET", "/api/settings", { cookie })).json.server.access.needsLogin, true);
+
+    // A change from another website is refused even with the cookie (a browser wouldn't send it, SameSite).
+    r = await s.call("PUT", "/api/settings/claude", { cookie, body: { model: "opus" }, headers: { Origin: "https://evil.example" } });
+    assert.equal(r.status, 403);
+    // The desk's own page: allowed. With a password, any host name works (a reverse proxy's, say).
+    r = await s.call("PUT", "/api/settings/claude", { cookie, body: { model: "opus", batchSize: 25 }, headers: { Origin: `http://127.0.0.1:${s.port}` } });
+    assert.equal(r.status, 200, r.text);
+    r = await s.call("PUT", "/api/settings/claude", { cookie, body: { model: "sonnet", batchSize: 25 }, headers: { Host: "desk.example.com", Origin: "https://desk.example.com" } });
+    assert.equal(r.status, 200, r.text);
+
+    // Out: the cookie stops working.
+    r = await s.call("POST", "/api/logout", { cookie });
+    assert.match(r.headers.get("set-cookie"), /^fk_session=; .*Max-Age=0/);
+    assert.equal((await s.call("GET", "/api/state", { cookie })).status, 401);
+    assert.equal((await s.call("GET", "/api/state", { cookie: "fk_session=made-up" })).status, 401);
+  } finally { s.stop(); }
+});
+
+test("without a password, other websites can't use the desk", async () => {
+  const s = start({});
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    // Same computer: no login.
+    assert.equal((await s.call("GET", "/api/state")).status, 200);
+    const page = await s.call("GET", "/");
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get("x-frame-options"), "DENY");
+
+    // DNS rebinding: a public name pointing at this desk. Refused, even for reading.
+    let r = await s.call("GET", "/api/state", { headers: { Host: `attacker.example.com:${s.port}` } });
+    assert.equal(r.status, 403);
+    assert.match(r.json.error, /doesn't answer to "attacker\.example\.com"/);
+    // Names a website can't have are fine: localhost, IPs, one-word names, .local.
+    for (const host of ["localhost", "127.0.0.1", "[::1]", "nas", "nas.local", "10.0.0.20", "desk.home.arpa"]) {
+      assert.equal((await s.call("GET", "/api/state", { headers: { Host: `${host}:${s.port}` } })).status, 200, host);
+    }
+
+    // Changes from a page on another site (a form post or fetch), by Origin or by Sec-Fetch-Site.
+    r = await s.call("POST", "/api/sync", { body: {}, headers: { Origin: "https://evil.example" } });
+    assert.equal(r.status, 403);
+    assert.match(r.json.error, /another website/);
+    r = await s.call("POST", "/api/sync", { body: {}, headers: { Origin: "null" } });
+    assert.equal(r.status, 403);
+    r = await s.call("POST", "/api/sync", { body: {}, headers: { "Sec-Fetch-Site": "cross-site" } });
+    assert.equal(r.status, 403);
+    // The desk's own page can.
+    r = await s.call("PUT", "/api/settings/claude", { body: { model: "opus", batchSize: 25 }, headers: { Origin: `http://localhost:${s.port}`, Host: `localhost:${s.port}` } });
+    assert.equal(r.status, 200, r.text);
+    assert.equal((await s.call("GET", "/api/settings")).json.server.access.localOnly, true);
+    // Logging in isn't needed, and doesn't hurt.
+    assert.equal((await s.call("POST", "/api/login", { body: { password: "x" } })).status, 200);
+  } finally { s.stop(); }
+});

@@ -1,0 +1,45 @@
+// The website (website/): it builds, every file it uses is there, its links into the repo point at files that
+// exist, and it loads nothing from other sites. Run with `npm test`.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("the website builds, and everything it uses and links to exists", async () => {
+  const { buildSite, OUT } = await import("../website/build.js");
+  buildSite("https://feedbackkeeper.example.com/", { name: "Someone", url: "https://someone.example.com/" });
+  const html = fs.readFileSync(path.join(OUT, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(OUT, "site.css"), "utf8");
+
+  assert.ok(!html.includes("{{"), "every placeholder is filled");
+  assert.match(html, /<link rel="canonical" href="https:\/\/feedbackkeeper\.example\.com\/">/);
+  assert.match(html, /Made by <a href="https:\/\/someone\.example\.com\/">Someone<\/a>/);
+
+  // Files the page and its CSS use.
+  const local = [...html.matchAll(/(?:src|href|srcset)="([^"#:]+)"/g), ...css.matchAll(/url\(([^)]+)\)/g)]
+    .map((m) => m[1].replace(/^\.\//, "")).filter((u) => u && u !== ".");
+  assert.ok(local.length > 8);
+  for (const u of local) assert.ok(fs.existsSync(path.join(OUT, u)), `website uses ${u}, which isn't built`);
+
+  // Links into the repository.
+  for (const m of html.matchAll(/https:\/\/github\.com\/thomassidor\/feedbackkeeper\/blob\/main\/([^"#]+)/g)) {
+    assert.ok(fs.existsSync(path.join(ROOT, m[1])), `the website links to ${m[1]}, which isn't in the repo`);
+  }
+  // Sections it links to.
+  for (const m of html.matchAll(/href="#([\w-]+)"/g)) assert.match(html, new RegExp(`id="${m[1]}"`), `#${m[1]}`);
+
+  // Nothing fetched from other sites, nothing inline (a strict CSP allows only the site's own files).
+  assert.equal(/<(?:script|link|img|source|iframe)\b[^>]*\b(?:src|srcset|href)="(?:https?:)?\/\//i.test(html.replace(/<link rel="canonical"[^>]*>/, "")), false);
+  assert.equal(/url\(\s*["']?(?:https?:)?\/\//.test(css), false);
+  assert.equal(/<script\b|<style\b|\sstyle="|\son\w+="/i.test(html), false, "no inline script or style");
+  // Every picture says what it shows, except the marks beside the name.
+  for (const m of html.matchAll(/<img\b[^>]*>/g)) {
+    if (/src="mark/.test(m[0])) continue;
+    assert.match(m[0], /alt="[^"]{10,}"/, m[0]);
+  }
+  fs.rmSync(OUT, { recursive: true, force: true });
+});

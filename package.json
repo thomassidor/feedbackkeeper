@@ -1,0 +1,19 @@
+{
+  "name": "feedbackkeeper",
+  "version": "0.1.0",
+  "description": "Local triage desk for feedback on your projects: reads forum topics, GitHub and GitLab issues, files them into tickets with the Claude CLI, and builds briefs for Claude Code.",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "sync": "node sync.js",
+    "sync:sandbox": "node test/sandbox-sync.js",
+    "password": "node scripts/password.js",
+    "demo": "node scripts/demo.js",
+    "site": "node website/build.js --serve",
+    "deploy:website": "node website/deploy.js",
+    "test": "node --test test/sync.test.js test/sources.test.js test/design.test.js test/auth.test.js test/demo.test.js test/site.test.js"
+  }
+}

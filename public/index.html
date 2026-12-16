@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feedbackkeeper</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#3D1A3F">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="brandrow"><svg class="mark" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M13 7h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H21l-8 7.5V33a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z" fill="#1C0E1F" stroke="#FF7A5C" stroke-width="2.4" stroke-linejoin="round"/><g fill="none" stroke-width="3.6" stroke-linecap="round"><path d="M13.5 14.5h21" stroke="#FF6F83"/><path d="M13.5 20h14" stroke="#F0B048"/><path d="M13.5 25.5h18" stroke="#4FCDB6"/></g></svg><h1>Feedbackkeeper</h1><select class="sel projsel" id="projectSel" aria-label="Project" hidden></select></div>
+      <span class="sub" id="sub">Loading…</span>
+    </div>
+    <nav class="views" aria-label="View">
+      <a href="#" id="viewTickets" aria-current="page">Tickets</a>
+      <a href="#releases" id="viewReleases">Releases</a>
+      <a href="#settings" id="viewSettings">Settings</a>
+    </nav>
+    <div class="actions-top">
+      <button class="btn sync" id="syncBtn" title="Fetch new posts and issues from every source, then triage them with Claude">Sync</button>
+      <button class="btn ghost" id="pasteBtn">Add feedback</button>
+    </div>
+  </header>
+
+  <!-- Shown while tickets are queued for Claude Code. -->
+  <section class="queuebar" id="queueBar" hidden aria-label="Queue">
+    <span class="qtext"><span class="count" id="qn">0</span> <span id="qlabel">queued for Claude Code</span></span>
+    <button class="btn primary" id="openQueue" title="Start a new Claude Code session with all queued tickets as one brief">Open queue in Claude</button>
+    <button class="btn" id="copyQueue" title="Copy all queued tickets as one Claude Code brief">Copy</button>
+    <button class="btn" id="dlQueue">Download .md</button>
+    <button class="btn" id="doneQueue">Mark handed off</button>
+    <button class="linkbtn" id="clearQueue" title="Take every ticket out of the queue">Clear queue</button>
+  </section>
+
+  <section class="syncpanel" id="syncPanel" hidden>
+    <div class="syncbar"><b id="syncTitle">Sync</b><span id="syncState" class="muted"></span><button class="linkbtn" id="syncClose">Hide</button></div>
+    <pre class="synclog" id="syncLog"></pre>
+  </section>
+
+  <div class="main" id="main">
+    <aside class="inbox">
+      <div class="filters">
+        <div class="chips" id="typeChips" role="group" aria-label="Type"></div>
+        <div class="row2">
+          <input class="search" id="q" type="search" placeholder="Search title, tag, person…" aria-label="Search">
+          <label class="tog more"><input type="checkbox" id="showClosed"> Show done</label>
+          <button class="btn filtbtn" id="filtBtn" aria-expanded="false" aria-controls="moreFilters">Filters <span class="count" id="filtN" hidden></span></button>
+        </div>
+        <div class="row2 more" id="moreFilters">
+          <select class="sel grow" id="tagSel" aria-label="Tag"><option value="all">All tags</option></select>
+          <select class="sel" id="sourceSel" aria-label="Source">
+            <option value="all">All sources</option>
+          </select>
+          <select class="sel" id="releaseSel" aria-label="Release"><option value="all">All releases</option></select>
+        </div>
+      </div>
+      <ul class="list" id="list" role="listbox" aria-label="Tickets"><li class="empty">Loading tickets…</li></ul>
+    </aside>
+    <section class="detail" id="detail">
+      <div class="blank">Pick a ticket to read the context, add your notes and copy a brief for Claude Code.</div>
+    </section>
+  </div>
+
+  <section class="rv" id="releasesView" hidden aria-label="Releases"></section>
+  <section class="rv" id="settingsView" hidden aria-label="Settings"></section>
+</div>
+
+<dialog id="pasteDlg">
+  <form method="dialog" id="pasteForm">
+    <h2>Add feedback</h2>
+    <p class="muted">Claude files it as a new ticket or adds it to an existing one.</p>
+    <div class="row2">
+      <select class="sel" id="pasteProject" aria-label="Project"></select>
+      <select class="sel" id="pasteKind"><option value="feedback">User feedback</option><option value="idea">My own idea</option></select>
+      <input class="search" id="pasteAuthor" placeholder="From (optional), e.g. Michael">
+    </div>
+    <textarea class="notes" id="pasteText" placeholder="Paste the message or describe the idea…" required></textarea>
+    <div class="row2 end">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" id="pasteGo" value="ok">Add</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/app.js"></script>
+<script src="/settings.js"></script>
+</body>
+</html>

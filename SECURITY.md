@@ -1,0 +1,46 @@
+# Security
+
+## Reporting a vulnerability
+
+Please report security problems privately, through GitHub: the repository's **Security** tab →
+**Report a vulnerability**. Don't open a public issue for them. You should get an answer within a
+week. Feedbackkeeper is maintained in spare time, so a fix may take longer; you'll hear how it goes.
+
+Only the latest release gets security fixes while Feedbackkeeper is at 0.x.
+
+## What Feedbackkeeper is built for
+
+Feedbackkeeper is a desk for one person (or a small team) on their own computer or home network.
+It assumes:
+
+- **By default only this computer can open it.** It listens on `127.0.0.1`, and nobody logs in.
+- **On the network, it has a password.** It won't listen beyond `127.0.0.1` without one, unless
+  you start it with `FEEDBACKKEEPER_NO_PASSWORD=1` on a network where everyone may use it. It
+  speaks plain HTTP: anywhere but a home network, put it behind a reverse proxy with HTTPS, or
+  reach it over a VPN. Don't expose it to the internet.
+- **Everyone who can open it can do everything**: read and edit tickets, change projects and
+  sources, and run a sync, which runs the Claude CLI on the desk's computer with your login.
+
+## How it protects itself
+
+- The password is stored as a scrypt hash (`npm run password`). Wrong passwords make the next try
+  from the same address wait, doubling up to a minute. Sessions are kept in memory, in `HttpOnly`,
+  `SameSite=Strict` cookies (`Secure` behind HTTPS), and end when the desk restarts.
+- Changes (anything but reading) whose `Origin` is another website are refused, so a page you
+  visit can't use the desk through your browser.
+- Without a password, it only answers to host names a website can't have (`localhost`, IP
+  addresses, one-word names, `.local` and similar), which stops DNS rebinding. Others can be
+  allowed in `config.json` (`hosts`).
+- Pages can't be framed by other sites, and the desk loads nothing from other sites.
+
+## What it sends where
+
+- **Your sources**: it reads public forum and issue APIs, with the GitHub or GitLab token you set
+  (read access is enough). Tokens live in `config.json` or the environment, never in `data/`.
+- **Claude**: triage sends the new messages and a summary of the project's tickets to Claude
+  through the Claude CLI, with its tools turned off, as the account the CLI is signed in to.
+  Images aren't sent.
+- **Nothing else.** No analytics, no update checks.
+
+`data/` holds what people wrote, as fetched (public posts and issues, and anything pasted in), and
+your notes. Back it up and treat it like the sources it came from.

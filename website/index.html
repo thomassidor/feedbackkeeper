@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feedbackkeeper: feedback from your forum, GitHub and GitLab, sorted for Claude Code</title>
+  <meta name="description" content="A triage desk on your own computer: it reads feedback on your projects from Discourse forums, GitHub and GitLab, has Claude file it as bugs, changes and new features, and hands tickets to Claude Code with everything it needs. Open source, no dependencies.">
+  <link rel="canonical" href="{{URL}}">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#3D1A3F">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Feedbackkeeper">
+  <meta property="og:description" content="Feedback from your forum, GitHub and GitLab, sorted by Claude into bugs, changes and new features, with a brief for Claude Code one click away.">
+  <meta property="og:url" content="{{URL}}">
+  <meta property="og:image" content="{{URL}}images/desk.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <nav class="bar">
+        <a class="brand" href="./"><img src="mark-night.svg" width="34" height="34" alt=""> Feedbackkeeper</a>
+        <a class="ghlink" href="https://github.com/thomassidor/feedbackkeeper">GitHub</a>
+      </nav>
+      <div class="pitch">
+        <h1>Feedback, sorted. <span>Ready for Claude Code.</span></h1>
+        <p>Feedbackkeeper reads what people say about your projects on forums, GitHub and GitLab, has Claude file every message as a <b class="k bug">◆ bug</b>, a <b class="k change">● change</b> or a <b class="k feature">▲ new feature</b>, and hands a ticket to Claude Code with your notes, the original posts and their screenshots.</p>
+        <p class="ctas"><a class="btn primary" href="https://github.com/thomassidor/feedbackkeeper">Get it on GitHub</a> <a class="btn" href="#try">Try the demo</a></p>
+      </div>
+      <figure class="shot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="images/desk-dark.png">
+          <img src="images/desk.png" width="1280" height="800" alt="The desk: a ticket open with your notes for Claude Code, what users reported, the state of the thread and a suggested task; the inbox of tickets on the left">
+        </picture>
+      </figure>
+    </div>
+  </header>
+
+  <main>
+    <section class="band" id="how">
+      <div class="wrap">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li><h3>Read</h3><p>Each project lists where its feedback is: a support topic or a category on a Discourse forum, GitHub issues, GitLab issues. Paste a link and the desk works out the rest. Emails and app reviews can be pasted in too.</p></li>
+          <li><h3>Sort</h3><p>New messages go to Claude through your own Claude Code login. A message becomes a new ticket or joins the one it's about, with a summary, the state of the thread and a suggested task.</p></li>
+          <li><h3>Hand off</h3><p>Add your notes and press <b>Open in Claude Code</b>: a session starts in the project's checkout with the whole brief typed in. Or queue several tickets and hand them off together.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band alt" id="features">
+      <div class="wrap">
+        <h2>What you get</h2>
+        <div class="grid">
+          <article class="card"><h3>Every project in one desk</h3><p>Each with its own sources, tickets, releases and repo. Switch between them at the top, or see them all.</p></article>
+          <article class="card"><h3>Claude sorts, you decide</h3><p>A status you set by hand stays. When a later post says "fixed in the beta", the ticket asks you instead of changing.</p></article>
+          <article class="card"><h3>Briefs that hold up</h3><p>Your notes first, then a task with acceptance criteria, every original message, and the local paths of their screenshots.</p></article>
+          <article class="card"><h3>Releases</h3><p>Tag tickets with a version and copy release notes grouped into bug fixes, changes and new features.</p></article>
+          <article class="card"><h3>Your data stays yours</h3><p>Plain JSON files on your disk. No account, no cloud, no analytics, and nothing to install but Node.js.</p></article>
+          <article class="card"><h3>On your phone too</h3><p>Open it to your network with a password, or run it in Docker on a home server.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="screens">
+      <div class="wrap">
+        <h2>A look around</h2>
+        <div class="screens">
+          <figure><img src="images/releases.png" width="1280" height="720" loading="lazy" alt="The Releases page: version 2.4.0 with two new features to do, and 2.3.0 shipped with its bug fixes and change"><figcaption>Releases, with notes to copy</figcaption></figure>
+          <figure><img src="images/settings.png" width="1280" height="760" loading="lazy" alt="Settings: three projects, each with its forum, GitHub or GitLab sources"><figcaption>Projects and their sources</figcaption></figure>
+          <figure class="phone"><img src="images/phone.png" width="390" height="844" loading="lazy" alt="The ticket list on a phone"><figcaption>On a phone</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band night" id="try">
+      <div class="wrap">
+        <h2>Try it in a minute</h2>
+        <p>The demo is the real desk with three made-up apps and their feedback. Nothing reaches the network or Claude, and it's gone when you stop it.</p>
+<pre><code>git clone https://github.com/thomassidor/feedbackkeeper
+cd feedbackkeeper
+npm run demo        # http://localhost:4330</code></pre>
+        <p>For your own projects you need Node.js 18 or newer and <a href="https://claude.com/claude-code">Claude Code</a>, signed in. Then <code>npm start</code>, and the desk opens on its Settings page. Or with Docker: <code>docker compose up -d</code>.</p>
+        <p><a class="btn primary" href="https://github.com/thomassidor/feedbackkeeper#readme">Read the guide</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p><img src="mark.svg" width="22" height="22" alt=""> Feedbackkeeper is open source under the <a href="https://github.com/thomassidor/feedbackkeeper/blob/main/LICENSE">Apache License 2.0</a>.{{AUTHOR}}</p>
+      <p><a href="https://github.com/thomassidor/feedbackkeeper">GitHub</a> · <a href="https://github.com/thomassidor/feedbackkeeper/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/thomassidor/feedbackkeeper/blob/main/SECURITY.md">Security</a></p>
+    </div>
+  </footer>
+</body>
+</html>

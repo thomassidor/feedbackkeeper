@@ -1,0 +1,26 @@
+# Screenshots
+
+The screenshots in the README are of `npm run demo`: the real desk on made-up projects and
+feedback. Take them again when a change alters a page they show.
+
+How they were taken, so new ones match:
+
+- A fresh `npm run demo`, nothing clicked before.
+- A browser window of 1280 × 800 CSS pixels at device scale 2 (the phone shot: 390 × 844).
+  Light theme, except `desk-dark.png`.
+- `desk.png`, `desk-dark.png`: Tidewatch picked at the top, **Show done** on, the ticket "Home
+  screen widget with the next high and low tide" open.
+- `releases.png`: Releases, Tidewatch, cropped to 720 px high.
+- `settings.png`: Settings, All projects, cropped to 760 px high, so the data folder (a temporary
+  path) isn't in it.
+- `phone.png`: the ticket list, All projects.
+
+Nothing private belongs in them: no real feedback, names, paths or addresses.
+
+| File | Shows | Used in |
+|---|---|---|
+| `desk.png` | A ticket open, the inbox beside it | README |
+| `desk-dark.png` | The same in dark mode | README (GitHub's dark theme) |
+| `releases.png` | The Releases page | README |
+| `settings.png` | Settings: the projects and their sources | README |
+| `phone.png` | The list on a phone | README |

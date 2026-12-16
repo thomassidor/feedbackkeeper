@@ -1,0 +1,7 @@
+data/
+sandbox/
+config.json
+node_modules/
+.env
+website/_site/
+deploy/local.env
