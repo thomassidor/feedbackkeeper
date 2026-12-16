@@ -198,6 +198,7 @@ function handoffCard() {
         ${radio("claude", "<b>Claude Code</b>: <b>Open</b> starts a session in the Claude desktop app, in the project's local checkout.")}
         ${radio("cursor", "<b>Cursor</b>: <b>Open</b> puts the brief in Cursor's chat. Open the project's folder in Cursor first.")}
         ${radio("other", "<b>Another agent</b> (Codex, GitHub Copilot, Gemini CLI, Aider…): copy or download the brief and paste it in.")}
+        ${radio("none", "<b>None</b>: you work from your own notes. The queue, the hand-off marks and <b>Open</b> are hidden; a ticket's brief can still be copied or downloaded.")}
       </fieldset>
       <label>Its name<input class="inp" name="name" maxlength="40" autocomplete="off" value="${esc(h.own)}" placeholder="e.g. Codex"><small>For another agent: shown on the buttons, as in "Copy for Codex".</small></label>
       <div class="row2 wide"><button class="btn primary">Save</button></div>
@@ -440,7 +441,7 @@ document.addEventListener("submit", async (e) => {
     const f = e.target.elements;
     try {
       S = await api("/api/settings/handoff", { method: "PUT", body: JSON.stringify({ target: f.target.value, name: f.name.value }) });
-      toast(`Tickets now go to ${S.handoff.name}.`); renderSettings(); load();
+      toast(S.handoff.target === "none" ? "Hand-off is off." : `Tickets now go to ${S.handoff.name}.`); renderSettings(); load();
     } catch (err) { toast(err.message); }
   }
 });

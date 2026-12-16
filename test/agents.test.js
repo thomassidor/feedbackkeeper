@@ -183,6 +183,13 @@ test("older settings still work, the agent is chosen and checked, and hand-offs 
     assert.equal((await call("GET", "/api/state")).body.config.handoff.name, "Codex");
     r = await call("PUT", "/api/settings/handoff", { target: "fax" });
     assert.equal(r.status, 400);
+    // Turned off: the setting sticks, and nothing is handed off.
+    r = await call("PUT", "/api/settings/handoff", { target: "none" });
+    assert.equal(r.body.handoff.target, "none");
+    assert.equal((await call("GET", "/api/state")).body.config.handoff.target, "none");
+    r = await call("POST", "/api/handoff", brief);
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /turned off/);
   } finally {
     server.kill();
   }

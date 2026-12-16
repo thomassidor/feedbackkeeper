@@ -13,6 +13,8 @@ All notable changes are listed here. The format follows
 - **Release replies.** A release with shipped tickets can copy a reply for the forum or issue tracker
   where people asked: what shipped, grouped into bug fixes, changes and new features, with an
   @mention of who reported or asked for each one there.
+- **Hand-off can be turned off.** Settings → Coding agent → **None** hides the queue, the hand-off
+  marks and **Open**, for working from your own notes; a brief can still be copied or downloaded.
 - **Merge and move.** Merge a duplicate ticket into another (messages, images, tags and notes), or
   move one message to another ticket. Links to a removed ticket open the one it went into.
 - **Most asked for.** A ticket counts the people who reported it or want it too, plus 👍 on its GitHub
