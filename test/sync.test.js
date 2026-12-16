@@ -85,6 +85,28 @@ test("sync triages pending messages through the Claude CLI and saves the result"
   assert.equal(call.args[call.args.indexOf("--tools") + 1], "");
 });
 
+test("the desk's own triage instructions and a project's notes reach Claude; the default comes back when they're cleared", () => {
+  const dir = dataWithMessages();
+  const log = path.join(dir, "claude-call.json");
+  const own = "Be brief. File everything about {project} as a feature, tagged with {tags}.";
+  fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ version: 1, claude: { prompt: own },
+    projects: [{ ...TEST_PROJECT, tags: "Login or Sync", notes: "\"Sync\" means the cloud backup." }] }));
+  sync(dir, { FAKE_CLAUDE_LOG: log });
+  let { prompt } = JSON.parse(fs.readFileSync(log, "utf8"));
+  assert.match(prompt, /^You triage user feedback for Test App\./, "who and what it is stays generated");
+  assert.match(prompt, /Be brief\. File everything about Test App as a feature, tagged with Login or Sync\./);
+  assert.doesNotMatch(prompt, /For every new message decide one of/, "the default instructions are replaced");
+  assert.match(prompt, /# Notes on Test App from the developer\n"Sync" means the cloud backup\.\n\n# Existing tickets/);
+  assert.match(prompt, /# New messages/);
+
+  const dir2 = dataWithMessages();
+  sync(dir2, { FAKE_CLAUDE_LOG: log });
+  ({ prompt } = JSON.parse(fs.readFileSync(log, "utf8")));
+  assert.match(prompt, /For every new message decide one of/);
+  assert.match(prompt, /"tags": tags for the ticket: short names of the parts of the project/);
+  assert.doesNotMatch(prompt, /Notes on/);
+});
+
 test("a message Claude leaves out stays pending, and is given up on after 3 misses", () => {
   const dir = dataWithMessages();
   const drop = { FAKE_CLAUDE_DROP: "1" };

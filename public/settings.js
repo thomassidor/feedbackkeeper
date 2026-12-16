@@ -14,7 +14,7 @@ const KIND_ID = { discourse: "forum", github: "github", gitlab: "gitlab" };
 async function loadSettings() { S = await api("/api/settings"); }
 
 function newDraft() {
-  draft = { isNew: true, id: "", name: "", prefix: "", repoUrl: "", repoPath: "", about: "", tags: "", tagLabel: "", enabled: true, sources: [], tickets: 0, usedSourceIds: [], readFrom: {} };
+  draft = { isNew: true, id: "", name: "", prefix: "", repoUrl: "", repoPath: "", about: "", tags: "", tagLabel: "", notes: "", enabled: true, sources: [], tickets: 0, usedSourceIds: [], readFrom: {} };
   found = null;
 }
 function editDraft(id) {
@@ -42,6 +42,7 @@ async function renderSettings() {
     try { await loadSettings(); } catch (e) { v.innerHTML = `<div class="blank">Couldn't load the settings: ${esc(e.message)}</div>`; return; }
   }
   if (!S.projects.length && !draft) newDraft();
+  const typed = $("#claudeForm")?.elements.prompt.value; // unsaved instructions survive a re-render
   v.innerHTML = `<div class="setwrap">
     ${draft ? projectEditor() : projectList()}
     ${claudeCard()}
@@ -49,6 +50,7 @@ async function renderSettings() {
     ${deskCard()}
   </div>`;
   if (draft) fillDraft();
+  const cf = $("#claudeForm"); if (cf) cf.elements.prompt.value = typed ?? (S.claude.prompt || S.claude.defaultPrompt);
 }
 
 function projectList() {
@@ -104,6 +106,8 @@ function projectEditor() {
         <label class="wide">Tags<textarea class="inp" name="tags" rows="2" placeholder='the screen or feature it concerns (e.g. "Watering", "Reminders")'></textarea>
           <small>What Claude tags tickets with. Empty: the parts of the project they concern.</small></label>
         <label>Tags are called<input class="inp" name="tagLabel" autocomplete="off" placeholder="tags"></label>
+        <label class="wide">Notes for Claude<textarea class="inp" name="notes" rows="3" maxlength="4000" placeholder='e.g. "Sync" means the cloud backup. Crashes on Android 9 are a known upstream bug.'></textarea>
+          <small>Anything else Claude should know when it files this project's feedback: what users call things, what's out of scope, how you like tickets split. Added to the end of the prompt.</small></label>
         ${d.isNew ? "" : `<label class="check end"><input type="checkbox" name="enabled"> Sync this project and show its tickets</label>`}
       </div>
       <p class="idline muted small">${d.isNew ? `Id: <span class="mono" id="idPreview">${esc(d.id || "—")}</span> (from the name; it can't change later)` : `Id: <span class="mono">${esc(d.id)}</span>`}</p>
@@ -156,7 +160,9 @@ function claudeCard() {
       <label>Messages per call<input class="inp" type="number" name="batchSize" min="1" max="100" value="${esc(c.batchSize)}"><small>Smaller is quicker per call, but makes more calls.</small></label>
       <label class="wide">Claude config folder<input class="inp mono" name="configDir" value="${esc(c.configDir)}" autocomplete="off" placeholder="empty: whatever the CLI is signed in to">
         <small>To triage with another account than the CLI's usual one: a folder signed in to it (see the README, "Two Claude accounts").</small></label>
-      <div class="row2 wide"><button class="btn primary">Save</button><button type="button" class="btn" data-s="checkLogin">Check login</button><span id="loginOut" class="small" role="status"></span></div>
+      <label class="wide"><span>Triage instructions <span class="muted">${c.prompt ? "(your own)" : "(the default)"}</span></span><textarea class="inp mono prompt" name="prompt" rows="16" maxlength="20000" spellcheck="false"></textarea>
+        <small>What Claude is told to do with each batch of messages. <span class="mono">{project}</span> becomes the project's name and <span class="mono">{tags}</span> its tags. Each project's name, description, your usernames and its notes for Claude are added around it, and the shape of the answer (bug, change or feature; the statuses) stays fixed, so a change here can't break the desk. New syncs use it; filed tickets stay as they are.</small></label>
+      <div class="row2 wide"><button class="btn primary">Save</button><button type="button" class="btn" data-s="checkLogin">Check login</button><button type="button" class="linkbtn" data-s="resetPrompt">Default instructions</button><span id="loginOut" class="small" role="status"></span></div>
     </form>
   </article>`;
 }
@@ -200,7 +206,7 @@ function deskCard() {
 // Puts the draft's values into the form (values set this way never need escaping).
 function fillDraft() {
   const f = $("#projForm");
-  for (const k of ["name", "prefix", "repoUrl", "repoPath", "about", "tags", "tagLabel"]) if (f.elements[k]) f.elements[k].value = draft[k] || "";
+  for (const k of ["name", "prefix", "repoUrl", "repoPath", "about", "tags", "tagLabel", "notes"]) if (f.elements[k]) f.elements[k].value = draft[k] || "";
   if (f.elements.enabled) f.elements.enabled.checked = draft.enabled !== false;
   f.querySelectorAll("[data-f]").forEach((el) => {
     const s = draft.sources[el.dataset.i], k = el.dataset.f;
@@ -277,6 +283,7 @@ document.addEventListener("click", async (e) => {
         if (!confirm(`Delete ${draft.name}? It has no tickets or messages yet.`)) break;
         S = await api(`/api/projects/${encodeURIComponent(draft.id)}`, { method: "DELETE" });
         draft = null; await load(); renderSettings(); toast("Project deleted"); break;
+      case "resetPrompt": $("#claudeForm").elements.prompt.value = S.claude.defaultPrompt; toast("Default instructions put back. Save to use them."); break;
       case "logout":
         await api("/api/logout", { method: "POST" });
         location.href = "/login"; break;
@@ -309,7 +316,8 @@ document.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target.elements;
     try {
-      S = await api("/api/settings/claude", { method: "PUT", body: JSON.stringify({ model: f.model.value, batchSize: f.batchSize.value, configDir: f.configDir.value }) });
+      S = await api("/api/settings/claude", { method: "PUT", body: JSON.stringify({ model: f.model.value, batchSize: f.batchSize.value, configDir: f.configDir.value, prompt: f.prompt.value }) });
+      f.prompt.value = S.claude.prompt || S.claude.defaultPrompt;
       toast("Claude settings saved."); renderSettings();
     } catch (err) { toast(err.message); }
   }

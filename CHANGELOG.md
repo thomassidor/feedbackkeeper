@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Your own triage instructions**: the Claude card on the settings page shows what Claude is told
+  to do with each batch, and lets you change it (`{project}` and `{tags}` are filled in), with a
+  button for the default. The answer's shape stays fixed, so the desk can't be broken from there.
+- **Notes for Claude** on each project: what users call things, what's out of scope, how you like
+  tickets split. They're added to the end of that project's prompt.
+
 ## [0.1.0] - 2026-12-16
 
 The first public version.

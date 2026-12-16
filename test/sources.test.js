@@ -264,6 +264,27 @@ test("the settings API adds, checks, edits and protects projects", async () => {
     r = await srv.call("PUT", "/api/settings/claude", { model: "claude-opus-5-5", batchSize: "10", configDir: "", command: "/bin/evil" });
     assert.equal(r.status, 200);
     assert.deepEqual([r.body.claude.model, r.body.claude.batchSize, r.body.claude.command], ["claude-opus-5-5", 10, fakeClaude]);
+    assert.equal(r.body.claude.prompt, "", "no instructions of its own: the default");
+    const defaultPrompt = r.body.claude.defaultPrompt;
+    assert.match(defaultPrompt, /For every new message decide one of/);
+
+    // The triage instructions: kept when they're the desk's own, dropped when they're the default again,
+    // left alone when a request doesn't mention them, and not endless.
+    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: "  File {project}'s feedback.\r\nBe brief.  " });
+    assert.equal(r.body.claude.prompt, "File {project}'s feedback.\nBe brief.");
+    r = await srv.call("PUT", "/api/settings/claude", { model: "sonnet" });
+    assert.equal(r.body.claude.prompt, "File {project}'s feedback.\nBe brief.");
+    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: "x".repeat(20001) });
+    assert.match(r.body.error, /too long/);
+    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: defaultPrompt });
+    assert.equal(r.body.claude.prompt, "");
+    await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: "Custom" });
+    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: "" });
+    assert.equal(r.body.claude.prompt, "", "an empty box means the default");
+
+    // A project's notes for Claude are saved with it.
+    r = await srv.call("PUT", "/api/projects/shop", { ...shop, sources: [shop.sources[0]], notes: "  Checkout means the web shop's.  " });
+    assert.equal(r.body.projects.find((p) => p.id === "shop").notes, "Checkout means the web shop's.");
     r = await srv.call("GET", "/api/claude/status");
     assert.deepEqual([r.body.ok, r.body.email], [true, "fake@example.com"]);
   } finally {
