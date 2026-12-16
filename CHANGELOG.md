@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+More sources, other agents than Claude, automatic sync with webhooks, and briefs that work from another
+computer than the desk's.
+
 - **Briefs from another computer.** With the desk on a server, a brief opened or copied on your PC links
   to the desk's copies of its images (`/img/…`) instead of paths only the server can read, and a brief
   too long for a link is fetched from the desk's new `/briefs/` address. With a password, which the
@@ -72,5 +77,6 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thomassidor/feedbackkeeper/releases/tag/v0.1.0
