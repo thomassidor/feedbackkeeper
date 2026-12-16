@@ -9,9 +9,9 @@ import { store } from "./lib/store.js";
 import { kindOf, SOURCE_TYPES } from "./lib/sources/index.js";
 import { localFile } from "./lib/images.js";
 import { job, startSync, addPasted, pendingCount } from "./lib/sync.js";
-import { checkSource, deleteProject, saveClaude, saveProject, settingsView } from "./lib/admin.js";
-import { claudeAccount, claudeEnv } from "./lib/triage.js";
-import { claudeSettings } from "./lib/settings.js";
+import { checkSource, deleteProject, handoffSettings, saveHandoff, saveProject, saveTriage, settingsView } from "./lib/admin.js";
+import { AGENTS, agentName, agentStatus, home } from "./lib/agents.js";
+import { triageSettings } from "./lib/settings.js";
 import * as auth from "./lib/auth.js";
 import { demo } from "./lib/demo.js";
 
@@ -55,8 +55,8 @@ function jobSummary() {
 }
 
 // release: the version a ticket went into or is planned for. Only set by hand; triage never touches it.
-// Claude desktop cuts a linked prompt at about 14,000 characters, and Windows caps the command line that
-// hands the link to the app at 32,767. Keep links well under both; longer briefs go by file.
+// Claude desktop cuts a linked prompt at about 14,000 characters, Cursor has its own limit, and Windows caps the
+// command line that hands a link to an app at 32,767. Keep links well under all of them; longer briefs go by file.
 const MAX_LINK = 8000;
 
 const EDITABLE = new Set(["notes", "type", "status", "queued", "handedOffAt", "title", "area", "tags", "task", "criteria", "summary", "release"]);
@@ -74,7 +74,7 @@ async function api(req, res, url) {
       projects: PROJECTS.map((p) => ({ id: p.id, name: p.name, prefix: p.prefix, repoUrl: p.repoUrl, repoPath: p.repoPath, tagLabel: p.tagLabel,
         sources: p.sources.map((s) => ({ id: s.id, type: s.type, kind: kindOf(s.type), enabled: s.enabled !== false,
           ...SOURCE_TYPES[s.type].describe(s, store.db.sources[p.id]?.[s.id]) })) })),
-      config: { dataDir: DATA, imagesDir: IMAGES, model: claudeSettings().model, demo: demo.on },
+      config: { dataDir: DATA, imagesDir: IMAGES, model: triageSettings().model, agent: agentName(triageSettings()), demo: demo.on, handoff: handoffSettings() },
     });
   }
 
@@ -146,9 +146,10 @@ async function api(req, res, url) {
     }
   }
 
-  // Hands a brief to the Claude desktop app (Code tab) through a claude://code/new link, which opens a new
-  // session in repoPath with the brief typed in, ready to send. Every brief is also saved to data/briefs/.
-  // A long brief doesn't fit in a link, so the link asks Claude to read the saved file instead.
+  // Hands a brief to a coding agent through a link: the Claude desktop app (Code tab) with claude://code/new, which
+  // opens a new session in repoPath with the brief typed in, or Cursor's prompt link (the window that's open).
+  // Every brief is also saved to data/briefs/. A long brief doesn't fit in a link, so the link asks the agent to
+  // read the saved file instead.
   if (parts[1] === "handoff" && m === "POST") {
     const { name, markdown, project: projectId } = await json(req);
     const project = projectById(projectId);
@@ -164,7 +165,10 @@ async function api(req, res, url) {
     const abs = path.win32.isAbsolute(repoPath) || path.posix.isAbsolute(repoPath);
     const repo = abs ? repoPath : path.resolve(repoPath);
     const folder = repoPath ? `&folder=${encodeURIComponent(repo)}` : "";
-    const link = (q) => `claude://code/new?q=${encodeURIComponent(q)}${folder}`;
+    const { target } = handoffSettings();
+    if (target === "other") return send(res, 200, { url: null, file, inline: false });
+    const link = target === "cursor" ? (q) => `cursor://anysphere.cursor-deeplink/prompt?text=${encodeURIComponent(q)}`
+      : (q) => `claude://code/new?q=${encodeURIComponent(q)}${folder}`;
     let url = link(markdown), inline = true;
     if (url.length > MAX_LINK) {
       url = link(`Read the feedback brief in ${file} and work through it as it describes.`);
@@ -182,10 +186,15 @@ async function api(req, res, url) {
     return send(res, 202, jobSummary());
   }
 
-  // The settings page: projects and sources, Claude, and what can only be set in config.json.
+  // The settings page: projects and sources, triage, hand-off, and what can only be set in config.json.
+  // ("claude" is the old name of "triage".)
   if (parts[1] === "settings" && !parts[2] && m === "GET") return send(res, 200, settingsView());
-  if (parts[1] === "settings" && parts[2] === "claude" && m === "PUT") {
-    saveClaude(await json(req), { busy: job.running });
+  if (parts[1] === "settings" && (parts[2] === "triage" || parts[2] === "claude") && m === "PUT") {
+    saveTriage(await json(req), { busy: job.running });
+    return send(res, 200, settingsView());
+  }
+  if (parts[1] === "settings" && parts[2] === "handoff" && m === "PUT") {
+    saveHandoff(await json(req));
     return send(res, 200, settingsView());
   }
   if (parts[1] === "projects" && parts[2] && !parts[3]) {
@@ -193,12 +202,14 @@ async function api(req, res, url) {
     if (m === "DELETE") { deleteProject(parts[2], { busy: job.running }); return send(res, 200, settingsView()); }
   }
   if (parts[1] === "sources" && parts[2] === "check" && m === "POST") return send(res, 200, await checkSource(await json(req)));
-  // Who triage would run as: `claude auth status` with the desk's Claude settings.
-  if (parts[1] === "claude" && parts[2] === "status" && m === "GET") {
-    const a = await claudeAccount();
-    const dir = claudeEnv().CLAUDE_CONFIG_DIR || null;
-    if (!a) return send(res, 200, { ok: false, error: `Couldn't ask the Claude CLI ("${config.claude.command}"). Is Claude Code installed on this computer?`, configDir: dir });
-    return send(res, 200, { ok: !!a.loggedIn, email: a.email || null, org: a.orgName || null, method: a.authMethod || null, configDir: dir });
+  // Who triage would run as: the agent's own login check, with the desk's settings. ("claude" is the old path.)
+  if ((parts[1] === "agent" || parts[1] === "claude") && parts[2] === "status" && m === "GET") {
+    const s = triageSettings(), agent = AGENTS[s.agent];
+    const dir = s.configDir && agent.configDir ? home(s.configDir) : null;
+    if (!agent.status) return send(res, 200, { ok: null, agent: agent.label, error: `${agent.label} has no way to say who it's signed in as. A sync will tell.`, configDir: dir });
+    const a = await agentStatus(s);
+    if (!a) return send(res, 200, { ok: false, agent: agent.label, error: `Couldn't ask ${agent.label} ("${s.command}"). Is it installed on this computer?`, configDir: dir });
+    return send(res, 200, { ok: !!a.loggedIn, agent: agent.label, who: a.who || null, signIn: a.loggedIn ? null : agent.signIn(s), configDir: dir });
   }
 
   return send(res, 404, { error: "Unknown API route" });

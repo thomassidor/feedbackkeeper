@@ -21,16 +21,16 @@
       <a href="#settings" id="viewSettings">Settings</a>
     </nav>
     <div class="actions-top">
-      <button class="btn sync" id="syncBtn" title="Fetch new posts and issues from every source, then triage them with Claude">Sync</button>
+      <button class="btn sync" id="syncBtn" title="Fetch new feedback from every source, then triage it">Sync</button>
       <button class="btn ghost" id="pasteBtn">Add feedback</button>
     </div>
   </header>
 
-  <!-- Shown while tickets are queued for Claude Code. -->
+  <!-- Shown while tickets are queued for the coding agent. -->
   <section class="queuebar" id="queueBar" hidden aria-label="Queue">
-    <span class="qtext"><span class="count" id="qn">0</span> <span id="qlabel">queued for Claude Code</span></span>
-    <button class="btn primary" id="openQueue" title="Start a new Claude Code session with all queued tickets as one brief">Open queue in Claude</button>
-    <button class="btn" id="copyQueue" title="Copy all queued tickets as one Claude Code brief">Copy</button>
+    <span class="qtext"><span class="count" id="qn">0</span> <span id="qlabel">queued for your coding agent</span></span>
+    <button class="btn primary" id="openQueue" title="Start a new session with all queued tickets as one brief">Open queue</button>
+    <button class="btn" id="copyQueue" title="Copy all queued tickets as one brief">Copy</button>
     <button class="btn" id="dlQueue">Download .md</button>
     <button class="btn" id="doneQueue">Mark handed off</button>
     <button class="linkbtn" id="clearQueue" title="Take every ticket out of the queue">Clear queue</button>
@@ -61,7 +61,7 @@
       <ul class="list" id="list" role="listbox" aria-label="Tickets"><li class="empty">Loading tickets…</li></ul>
     </aside>
     <section class="detail" id="detail">
-      <div class="blank">Pick a ticket to read the context, add your notes and copy a brief for Claude Code.</div>
+      <div class="blank">Pick a ticket to read the context, add your notes and copy a brief for your coding agent.</div>
     </section>
   </div>
 
@@ -72,7 +72,7 @@
 <dialog id="pasteDlg">
   <form method="dialog" id="pasteForm">
     <h2>Add feedback</h2>
-    <p class="muted">Claude files it as a new ticket or adds it to an existing one.</p>
+    <p class="muted">It's filed as a new ticket or added to an existing one.</p>
     <div class="row2">
       <select class="sel" id="pasteProject" aria-label="Project"></select>
       <select class="sel" id="pasteKind"><option value="feedback">User feedback</option><option value="idea">My own idea</option></select>

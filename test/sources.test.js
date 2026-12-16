@@ -257,36 +257,39 @@ test("the settings API adds, checks, edits and protects projects", async () => {
     assert.match(r.body.error, /Turn it off instead/);
 
     // Claude's settings are checked; the command can't be set from here.
-    r = await srv.call("PUT", "/api/settings/claude", { model: "opus; rm -rf /", batchSize: 10 });
+    r = await srv.call("PUT", "/api/settings/triage", { model: "opus; rm -rf /", batchSize: 10 });
     assert.equal(r.status, 400);
-    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", batchSize: 500 });
+    r = await srv.call("PUT", "/api/settings/triage", { model: "opus", batchSize: 500 });
     assert.match(r.body.error, /1 to 100/);
-    r = await srv.call("PUT", "/api/settings/claude", { model: "claude-opus-5-5", batchSize: "10", configDir: "", command: "/bin/evil" });
+    r = await srv.call("PUT", "/api/settings/triage", { model: "claude-opus-5-5", batchSize: "10", configDir: "", command: "/bin/evil" });
     assert.equal(r.status, 200);
-    assert.deepEqual([r.body.claude.model, r.body.claude.batchSize, r.body.claude.command], ["claude-opus-5-5", 10, fakeClaude]);
-    assert.equal(r.body.claude.prompt, "", "no instructions of its own: the default");
-    const defaultPrompt = r.body.claude.defaultPrompt;
+    assert.deepEqual([r.body.triage.model, r.body.triage.batchSize, r.body.triage.command], ["claude-opus-5-5", 10, fakeClaude]);
+    assert.equal(r.body.triage.prompt, "", "no instructions of its own: the default");
+    const defaultPrompt = r.body.triage.defaultPrompt;
     assert.match(defaultPrompt, /For every new message decide one of/);
 
     // The triage instructions: kept when they're the desk's own, dropped when they're the default again,
     // left alone when a request doesn't mention them, and not endless.
-    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: "  File {project}'s feedback.\r\nBe brief.  " });
-    assert.equal(r.body.claude.prompt, "File {project}'s feedback.\nBe brief.");
-    r = await srv.call("PUT", "/api/settings/claude", { model: "sonnet" });
-    assert.equal(r.body.claude.prompt, "File {project}'s feedback.\nBe brief.");
-    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: "x".repeat(20001) });
+    r = await srv.call("PUT", "/api/settings/triage", { model: "opus", prompt: "  File {project}'s feedback.\r\nBe brief.  " });
+    assert.equal(r.body.triage.prompt, "File {project}'s feedback.\nBe brief.");
+    r = await srv.call("PUT", "/api/settings/triage", { model: "sonnet" });
+    assert.equal(r.body.triage.prompt, "File {project}'s feedback.\nBe brief.");
+    r = await srv.call("PUT", "/api/settings/triage", { model: "opus", prompt: "x".repeat(20001) });
     assert.match(r.body.error, /too long/);
-    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: defaultPrompt });
-    assert.equal(r.body.claude.prompt, "");
-    await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: "Custom" });
-    r = await srv.call("PUT", "/api/settings/claude", { model: "opus", prompt: "" });
-    assert.equal(r.body.claude.prompt, "", "an empty box means the default");
+    r = await srv.call("PUT", "/api/settings/triage", { model: "opus", prompt: defaultPrompt });
+    assert.equal(r.body.triage.prompt, "");
+    await srv.call("PUT", "/api/settings/triage", { model: "opus", prompt: "Custom" });
+    r = await srv.call("PUT", "/api/settings/triage", { model: "opus", prompt: "" });
+    assert.equal(r.body.triage.prompt, "", "an empty box means the default");
 
     // A project's notes for Claude are saved with it.
     r = await srv.call("PUT", "/api/projects/shop", { ...shop, sources: [shop.sources[0]], notes: "  Checkout means the web shop's.  " });
     assert.equal(r.body.projects.find((p) => p.id === "shop").notes, "Checkout means the web shop's.");
-    r = await srv.call("GET", "/api/claude/status");
-    assert.deepEqual([r.body.ok, r.body.email], [true, "fake@example.com"]);
+    // The old address still works, for scripts written against it.
+    r = await srv.call("PUT", "/api/settings/claude", { batchSize: 12 });
+    assert.deepEqual([r.status, r.body.triage.batchSize, r.body.triage.agent], [200, 12, "claude"]);
+    r = await srv.call("GET", "/api/agent/status");
+    assert.deepEqual([r.body.ok, r.body.who, r.body.agent], [true, "fake@example.com (Fake Org)", "Claude Code"]);
   } finally {
     srv.stop();
     fake.server.close();

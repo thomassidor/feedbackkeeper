@@ -6,6 +6,19 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Other agents than Claude.** Triage can run through Claude Code, the OpenAI Codex CLI (read-only,
+  held to a strict version of the schema), Gemini CLI (plan mode; the answer is checked and sent back
+  once when it doesn't fit) or a command of your own (prompt on stdin, JSON on stdout), picked on the
+  Settings page's new Triage card with each agent's model and config folder. The commands are only
+  set in `config.json`.
+- **Hand tickets to any coding agent.** The new Coding agent card chooses Claude Code (as before),
+  Cursor (its prompt link) or another agent by name (copy or download), and the desk's buttons and
+  words follow it. Briefs no longer assume Claude Code's tools.
+- Settings move from `claude` to `triage` in `data/settings.json` (older files are read as before),
+  and `config.json` gets `triage.batchSize` and `triage.timeoutSeconds` (the old `claude.*` ones
+  still work). `/api/settings/claude` and `/api/claude/status` still answer, as aliases.
+- `GEMINI.md` points Gemini CLI at AGENTS.md, like CLAUDE.md does for Claude Code.
+
 - **More sources**: GitHub Discussions (with comments, replies and the marked answer; optionally only
   some categories), issues on Codeberg, Forgejo and Gitea, App Store reviews (no account needed),
   Google Play reviews with your replies (through a service account), and Discord channels, their

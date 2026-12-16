@@ -80,7 +80,13 @@ const projectReleases = (id) => [...new Set([...items.values()].filter((it) => i
 const relTagHtml = (it) => it.release ? `<button class="tag reltag${relKey(it) === releaseFilter ? " on" : ""}" data-r="${esc(relKey(it))}" title="Show all tickets in ${esc(projectOf(it).name)} ${esc(it.release)}">${esc(it.release)}</button>` : "";
 const tagsHtml = (it) => relTagHtml(it) + tagsOf(it).map((w) => `<button class="tag${w === tagFilter ? " on" : ""}" data-w="${esc(w)}" title="Show all ${esc(w)} tickets">${esc(w)}</button>`).join("");
 
-/* ---------- Claude Code brief ---------- */
+/* ---------- the brief for a coding agent ---------- */
+// Where tickets go (Settings, "Coding agent"): Claude Code or Cursor open with a link; any other agent gets the
+// brief copied or downloaded. And which agent triages, for "… suggests".
+const hand = () => cfg?.handoff || { target: "claude", name: "Claude Code" };
+const canOpen = () => hand().target !== "other";
+const handShort = () => (hand().target === "claude" ? "Claude" : hand().name);
+const triager = () => cfg?.agent || "Claude";
 function imgLines(it) {
   return (it.images || []).map((im) => {
     const where = im.path ? `\`${im.path}\`` : "";
@@ -104,7 +110,7 @@ function handoffMd(it) {
   if (it.task) L.push("### Suggested task", it.task, "");
   if (it.criteria?.length) { L.push("### Acceptance criteria"); it.criteria.forEach((c) => L.push(`- [ ] ${c}`)); L.push(""); }
   if (it.images?.length) {
-    L.push("### Images", "_Saved locally; open them with the Read tool. URLs are the originals._");
+    L.push("### Images", "_Saved locally: open the files to look at them. URLs are the originals._");
     L.push(...imgLines(it), "");
   }
   if (it.posts?.length) {
@@ -232,7 +238,12 @@ function renderHeader() {
   $("#sub").innerHTML = (cfg?.demo ? `<span class="demotag" title="Made-up projects and feedback. Changes are thrown away when the demo stops.">Demo</span> ` : "") + bits.join(" · ");
   const q = all.filter((i) => i.queued).length;
   $("#qn").textContent = q;
-  $("#qlabel").textContent = `ticket${q === 1 ? "" : "s"} queued for Claude Code`;
+  $("#qlabel").textContent = `ticket${q === 1 ? "" : "s"} queued for ${hand().name}`;
+  $("#openQueue").hidden = !canOpen();
+  $("#openQueue").textContent = `Open queue in ${handShort()}`;
+  $("#openQueue").title = `Start a new ${hand().name} session with all queued tickets as one brief`;
+  $("#copyQueue").title = `Copy all queued tickets as one brief for ${hand().name}`;
+  $("#syncBtn").title = `Fetch new feedback from every source, then triage it with ${triager()}`;
   $("#queueBar").hidden = !q;
   const b = $("#syncBtn");
   b.disabled = !!job.running; b.classList.toggle("busy", !!job.running);
@@ -247,7 +258,7 @@ async function renderDetail(force) {
   const base = sel && items.get(sel);
   $("#main").classList.toggle("showing", !!base);
   if (!projects.length) { d.innerHTML = ""; return; }
-  if (!base) { d.innerHTML = `<div class="blank">Pick a ticket to read the context, add your notes and copy a brief for Claude Code.</div>`; return; }
+  if (!base) { d.innerHTML = `<div class="blank">Pick a ticket to read the context, add your notes and copy a brief for ${esc(hand().name)}.</div>`; return; }
   const notesEl = d.querySelector("#notes");
   if (!force && notesEl && notesEl.dataset.id === base.id && (document.activeElement === notesEl || noteDirty)) return;
   let it;
@@ -268,14 +279,14 @@ async function renderDetail(force) {
         </select>
         <span class="mono" style="color:var(--faint)">${esc(it.id)}</span>
       </div>
-      ${it.suggestion ? `<div class="suggest"><span>Claude suggests <b>${esc(STATUSES[it.suggestion.status])}</b>${it.suggestion.reason ? ": " + esc(it.suggestion.reason) : ""}</span>
+      ${it.suggestion ? `<div class="suggest"><span>${esc(triager())} suggests <b>${esc(STATUSES[it.suggestion.status])}</b>${it.suggestion.reason ? ": " + esc(it.suggestion.reason) : ""}</span>
         <button class="btn" data-sugg="1">Accept</button><button class="linkbtn" data-sugg="0">Dismiss</button></div>` : ""}
       <h2>${esc(it.title)}</h2>
       <div class="tags">${tagsHtml(it)}</div>
       <div class="src"><b>${esc(projectOf(it).name)}</b> · ${it.source ? (it.source.url ? `<a href="${esc(it.source.url)}" target="_blank" rel="noopener">${esc(it.source.name)}</a>` : esc(it.source.name)) : ""} · from ${esc((it.reporters || []).join(", ") || "—")}</div>
     </div>
 
-    <section class="blk"><h3>Your notes for Claude Code</h3>
+    <section class="blk"><h3>Your notes for ${esc(hand().name)}</h3>
       <textarea class="notes" id="notes" data-id="${esc(it.id)}" placeholder="Decisions, constraints, the approach you want, what to leave alone…"></textarea>
       <div class="savehint" id="savehint">${it.handedOffAt ? "Handed off " + new Date(it.handedOffAt).toLocaleString() : ""}</div>
     </section>
@@ -302,11 +313,11 @@ async function renderDetail(force) {
         </li>`).join("")}</ul>
     </section>
 
-    <details class="prev"><summary>Preview the Claude Code brief</summary><pre class="md" id="mdprev"></pre></details>
+    <details class="prev"><summary>Preview the brief</summary><pre class="md" id="mdprev"></pre></details>
 
     <div class="actions">
-      <button class="btn primary" id="openOne" title="Start a new Claude Code session${projectOf(it).repoPath ? " in " + esc(projectOf(it).repoPath) : ""} with this brief typed in">Open in Claude Code</button>
-      <button class="btn" id="copyOne">Copy for Claude Code</button>
+      ${canOpen() ? `<button class="btn primary" id="openOne" title="Start a new ${esc(hand().name)} session${hand().target === "claude" && projectOf(it).repoPath ? " in " + esc(projectOf(it).repoPath) : ""} with this brief typed in">Open in ${esc(hand().name)}</button>` : ""}
+      <button class="btn${canOpen() ? "" : " primary"}" id="copyOne">Copy for ${esc(hand().name)}</button>
       <button class="btn" id="dlOne">Download .md</button>
       <button class="btn" id="queueOne">${it.queued ? "Remove from queue" : "Add to queue"}</button>
       <button class="btn" id="markOne">${it.handedOffAt ? "Clear handed off" : "Mark handed off"}</button>
@@ -409,7 +420,7 @@ function legacyCopy(text) {
   ta.remove();
   return ok;
 }
-async function copy(text, done = "Copied. Paste it into Claude Code.") {
+async function copy(text, done = `Copied. Paste it into ${hand().name}.`) {
   let ok = false;
   if (navigator.clipboard && window.isSecureContext) {
     try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = false; }
@@ -418,11 +429,12 @@ async function copy(text, done = "Copied. Paste it into Claude Code.") {
   if (ok) toast(done);
   else { download("brief.md", text); toast("Clipboard blocked, so it was downloaded instead."); }
 }
-// Starts a new session in the Claude desktop app (Code tab) with the brief typed in, ready to send.
-async function openInClaude(name, text, project) {
+// Starts a new session in Claude Code (the desktop app's Code tab) or Cursor, with the brief typed in, ready to send.
+async function openInAgent(name, text, project) {
   const r = await api("/api/handoff", { method: "POST", body: JSON.stringify({ name, markdown: text, project }) });
+  if (!r.url) { await copy(text); return; }
   location.href = r.url;
-  toast(r.inline ? "Opening Claude Code. Check the brief, then send it." : "Opening Claude Code. The brief is long, so Claude will read it from data/briefs/.");
+  toast(r.inline ? `Opening ${hand().name}. Check the brief, then send it.` : `Opening ${hand().name}. The brief is long, so it's asked to read it from data/briefs/.`);
 }
 async function flushNotes() {
   const n = $("#notes"); if (!n || !noteDirty) return;
@@ -454,12 +466,12 @@ document.addEventListener("click", async (e) => {
   try {
     switch (b.id) {
       case "back": await flushNotes(); sel = null; renderList(); renderDetail(); break;
-      case "openOne": await flushNotes(); await openInClaude(`${it.id}-${it.type}`, handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts }), it.project); break;
+      case "openOne": await flushNotes(); await openInAgent(`${it.id}-${it.type}`, handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts }), it.project); break;
       case "openQueue": {
         // One session works in one repo, so the queue has to be a single project's.
         const ids = [...new Set(queued().map((it) => it.project))];
         if (ids.length > 1) { toast(`The queue has tickets from ${ids.map((id) => projectById(id).name).join(" and ")}. Pick one project at the top, then open its queue.`); break; }
-        await flushNotes(); await openInClaude(`${ids[0]}-handoff-${new Date().toISOString().slice(0, 10)}`, briefMd(await queuedDetails()), ids[0]); break;
+        await flushNotes(); await openInAgent(`${ids[0]}-handoff-${new Date().toISOString().slice(0, 10)}`, briefMd(await queuedDetails()), ids[0]); break;
       }
       case "copyOne": await flushNotes(); await copy(handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts })); break;
       case "dlOne": await flushNotes(); download(`${it.id}-${it.type}.md`, handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts })); break;

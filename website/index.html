@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Feedbackkeeper: feedback from forums, issues, app reviews and Discord, sorted for Claude Code</title>
-  <meta name="description" content="A triage desk on your own computer: it reads feedback on your projects from Discourse forums, GitHub, GitLab, Codeberg, App Store and Google Play reviews and Discord, has Claude file it as bugs, changes and new features, and hands tickets to Claude Code with everything it needs. Open source, no dependencies.">
+  <title>Feedbackkeeper: feedback from forums, issues, app reviews and Discord, sorted for your coding agent</title>
+  <meta name="description" content="A triage desk on your own computer: it reads feedback on your projects from Discourse forums, GitHub, GitLab, Codeberg, App Store and Google Play reviews and Discord, has a coding agent (Claude Code, Codex, Gemini CLI or your own) file it as bugs, changes and new features, and hands tickets to Claude Code, Cursor or any other agent with everything it needs. Open source, no dependencies.">
   <link rel="canonical" href="{{URL}}">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <meta name="theme-color" content="#3D1A3F">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Feedbackkeeper">
-  <meta property="og:description" content="Feedback from your forums, issue trackers, app reviews and Discord, sorted by Claude into bugs, changes and new features, with a brief for Claude Code one click away.">
+  <meta property="og:description" content="Feedback from your forums, issue trackers, app reviews and Discord, sorted by a coding agent into bugs, changes and new features, with a brief for Claude Code, Cursor or any agent one click away.">
   <meta property="og:url" content="{{URL}}">
   <meta property="og:image" content="{{URL}}images/desk.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -25,14 +25,14 @@
         <a class="ghlink" href="https://github.com/thomassidor/feedbackkeeper">GitHub</a>
       </nav>
       <div class="pitch">
-        <h1>Feedback, sorted. <span>Ready for Claude Code.</span></h1>
-        <p>Feedbackkeeper reads what people say about your projects on forums, issue trackers, app stores and Discord, has Claude file every message as a <b class="k bug">◆ bug</b>, a <b class="k change">● change</b> or a <b class="k feature">▲ new feature</b>, and hands a ticket to Claude Code with your notes, the original posts and their screenshots.</p>
+        <h1>Feedback, sorted. <span>Ready for your coding agent.</span></h1>
+        <p>Feedbackkeeper reads what people say about your projects on forums, issue trackers, app stores and Discord, has a coding agent file every message as a <b class="k bug">◆ bug</b>, a <b class="k change">● change</b> or a <b class="k feature">▲ new feature</b>, and hands a ticket to Claude Code, Cursor, Codex or whichever agent you use, with your notes, the original posts and their screenshots.</p>
         <p class="ctas"><a class="btn primary" href="https://github.com/thomassidor/feedbackkeeper">Get it on GitHub</a> <a class="btn" href="#try">Try the demo</a></p>
       </div>
       <figure class="shot">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="images/desk-dark.png">
-          <img src="images/desk.png" width="1280" height="800" alt="The desk: a ticket open with your notes for Claude Code, what users reported, the state of the thread and a suggested task; the inbox of tickets on the left">
+          <img src="images/desk.png" width="1280" height="800" alt="The desk: a ticket open with your notes for the coding agent, what users reported, the state of the thread and a suggested task; the inbox of tickets on the left">
         </picture>
       </figure>
     </div>
@@ -44,8 +44,8 @@
         <h2>How it works</h2>
         <ol class="steps">
           <li><h3>Read</h3><p>Each project lists where its feedback is: a support topic or a category on a Discourse forum, issues on GitHub, GitLab, Codeberg, Forgejo or Gitea, GitHub Discussions, App Store and Google Play reviews, a Discord channel. Paste a link and the desk works out the rest. Emails can be pasted in too.</p></li>
-          <li><h3>Sort</h3><p>New messages go to Claude through your own Claude Code login. A message becomes a new ticket or joins the one it's about, with a summary, the state of the thread and a suggested task.</p></li>
-          <li><h3>Hand off</h3><p>Add your notes and press <b>Open in Claude Code</b>: a session starts in the project's checkout with the whole brief typed in. Or queue several tickets and hand them off together.</p></li>
+          <li><h3>Sort</h3><p>New messages go to the agent you pick (Claude Code, the Codex CLI, Gemini CLI or a command of your own) through your own login. A message becomes a new ticket or joins the one it's about, with a summary, the state of the thread and a suggested task.</p></li>
+          <li><h3>Hand off</h3><p>Add your notes and press <b>Open in Claude Code</b> (or <b>Open in Cursor</b>): a session starts with the whole brief typed in. For any other agent, copy or download it. Or queue several tickets and hand them off together.</p></li>
         </ol>
       </div>
     </section>
@@ -55,7 +55,7 @@
         <h2>What you get</h2>
         <div class="grid">
           <article class="card"><h3>Every project in one desk</h3><p>Each with its own sources, tickets, releases and repo. Switch between them at the top, or see them all.</p></article>
-          <article class="card"><h3>Claude sorts, you decide</h3><p>A status you set by hand stays. When a later post says "fixed in the beta", the ticket asks you instead of changing.</p></article>
+          <article class="card"><h3>The agent sorts, you decide</h3><p>A status you set by hand stays. When a later post says "fixed in the beta", the ticket asks you instead of changing.</p></article>
           <article class="card"><h3>Briefs that hold up</h3><p>Your notes first, then a task with acceptance criteria, every original message, and the local paths of their screenshots.</p></article>
           <article class="card"><h3>Releases</h3><p>Tag tickets with a version and copy release notes grouped into bug fixes, changes and new features.</p></article>
           <article class="card"><h3>Your data stays yours</h3><p>Plain JSON files on your disk. No account, no cloud, no analytics, and nothing to install but Node.js.</p></article>
@@ -78,11 +78,11 @@
     <section class="band night" id="try">
       <div class="wrap">
         <h2>Try it in a minute</h2>
-        <p>The demo is the real desk with three made-up apps and their feedback. Nothing reaches the network or Claude, and it's gone when you stop it.</p>
+        <p>The demo is the real desk with three made-up apps and their feedback. Nothing reaches the network or an agent, and it's gone when you stop it.</p>
 <pre><code>git clone https://github.com/thomassidor/feedbackkeeper
 cd feedbackkeeper
 npm run demo        # http://localhost:4330</code></pre>
-        <p>For your own projects you need Node.js 18 or newer and <a href="https://claude.com/claude-code">Claude Code</a>, signed in. Then <code>npm start</code>, and the desk opens on its Settings page. Or with Docker: <code>docker compose up -d</code>.</p>
+        <p>For your own projects you need Node.js 18 or newer and a coding agent's CLI, signed in: <a href="https://claude.com/claude-code">Claude Code</a>, the <a href="https://github.com/openai/codex">Codex CLI</a> or <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a>. Then <code>npm start</code>, and the desk opens on its Settings page. Or with Docker: <code>docker compose up -d</code>.</p>
         <p><a class="btn primary" href="https://github.com/thomassidor/feedbackkeeper#readme">Read the guide</a></p>
       </div>
     </section>

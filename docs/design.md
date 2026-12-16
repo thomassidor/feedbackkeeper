@@ -54,11 +54,11 @@ Every text colour meets 4.5:1 on the panel and the page in both themes; the clos
 ## 4. Desk parts
 
 - **The header band** runs edge to edge in plum: the night mark, the name and the project picker, then a line saying what is open and how far each source has been read (the kind as a link, its full name on hover). On the right, the three views (Tickets, Releases, Settings) as a segmented control, Sync in coral and Add feedback outlined.
-- **The queue bar** sits under the band only while tickets are queued for Claude Code: the count, Open queue in Claude as the one primary button, and the other ways out. It disappears when the queue is empty.
+- **The queue bar** sits under the band only while tickets are queued for the coding agent: the count, Open queue in Claude (or Cursor) as the one primary button (Copy, when the agent has no link), and the other ways out. It disappears when the queue is empty.
 - **The inbox** on the left: kind chips with counts, search, then the filters (folded behind a button on a phone). A ticket row has its kind colour as a 3 px left edge, the title, then a status pill, its tags and the source reference. A new ticket has a coral dot.
-- **The open ticket** on the right: kind, status and release as selects, the id in mono, the title, tags, where it came from, your notes for Claude Code, then what users reported, the state in the thread and the suggested task. Its actions stick to the bottom of the pane on a solid ground.
+- **The open ticket** on the right: kind, status and release as selects, the id in mono, the title, tags, where it came from, your notes for the coding agent, then what users reported, the state in the thread and the suggested task. Its actions stick to the bottom of the pane on a solid ground.
 - **Pills** are filled and soft for states that matter (Open, Done, Shipped) and with a hollow dot for ones that are out of your hands (Upstream, Won't do).
-- **Settings** are cards: Projects, Claude, Tokens, This desk. One primary button per card. Delete is outlined in the bug colour, never filled.
+- **Settings** are cards: Projects, Triage, Coding agent, Tokens, This desk. One primary button per card. Delete is outlined in the bug colour, never filled.
 - **Toasts** are night in both themes, with a coral dot.
 - **On a phone** (860 px and narrower) the band takes two rows: the mark, name and project, then the views beside Sync and Add feedback. The inbox and the open ticket are one column at a time, with "← All tickets" to go back. Nothing is wider than the screen down to 320 px.
 
