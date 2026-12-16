@@ -14,6 +14,6 @@
     "demo": "node scripts/demo.js",
     "site": "node website/build.js --serve",
     "deploy:website": "node website/deploy.js",
-    "test": "node --test test/sync.test.js test/sources.test.js test/more-sources.test.js test/agents.test.js test/autosync.test.js test/design.test.js test/auth.test.js test/demo.test.js test/site.test.js"
+    "test": "node --test test/sync.test.js test/sources.test.js test/more-sources.test.js test/agents.test.js test/autosync.test.js test/design.test.js test/auth.test.js test/demo.test.js test/site.test.js test/releases.test.js"
   }
 }
