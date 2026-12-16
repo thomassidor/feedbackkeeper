@@ -179,9 +179,10 @@ The picker next to the title switches between **All projects** and one project; 
 
 ## How it treats your edits
 
-- Your notes, queue, "handed off" marks and release tags are never touched by a sync.
+- Your notes, queue and "handed off" marks are never touched by a sync.
 - **Release** (next to status) records the version a ticket went into or goes into. The list can be filtered by release, and the brief includes it. **Releases** (top right, or `/#releases`) shows every release, newest first, with its tickets grouped into bug fixes, changes and new features, plus planned tickets that have no release yet. Each release can copy its notes as markdown or show its tickets in the list; click a ticket to open it.
-- When you change a ticket's type or status by hand, it's locked. If the agent later thinks the status should change (for example, a release post ships it), the ticket shows a suggestion with **Accept** and **Dismiss** instead of changing it.
+- The agent fills in **Release** too, when one of your posts names the version a ticket shipped in or is planned for ("1.0.3 is in testing: …"). For tickets triaged before it did, **Fill in releases** on the Releases page has the agent read the threads of shipped and planned tickets without a release and tag the ones whose version is named.
+- When you change a ticket's type, status or release by hand (clearing a release counts), it's locked. If the agent later thinks the status or release should change (for example, a release post ships it), the ticket shows a suggestion with **Accept** and **Dismiss** instead of changing it.
 - Tickets you haven't touched get status changes directly.
 
 ## The brief for your coding agent

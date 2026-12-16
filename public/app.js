@@ -208,7 +208,7 @@ function renderList() {
           ${tagsHtml(it)}
           <span class="mono">${it.firstPost ? "#" + it.firstPost : (k => k ? SRC_LABEL[k] : it.posts?.[0]?.role === "developer" ? "idea" : "pasted")([it.source?.kind, ...sourcesOf(it)].find((k) => k && k !== "pasted" && sourcesOf(it).has(k)))}</span>
           ${fresh.created.has(it.id) ? `<span class="flag new">new</span>` : fresh.updated.has(it.id) ? `<span class="flag new">updated</span>` : ""}
-          ${it.suggestion ? `<span class="flag sugg">◆ suggests ${esc(STATUSES[it.suggestion.status])}</span>` : ""}
+          ${it.suggestion ? `<span class="flag sugg">◆ suggests ${esc(suggested(it))}</span>` : ""}
           ${it.notes?.trim() ? `<span class="flag">✎ notes</span>` : ""}
           ${it.queued ? `<span class="flag">● queued</span>` : ""}
           ${it.handedOffAt ? `<span class="flag" style="color:var(--ok)">↗ handed off</span>` : ""}
@@ -285,7 +285,7 @@ async function renderDetail(force) {
         </select>
         <span class="mono" style="color:var(--faint)">${esc(it.id)}</span>
       </div>
-      ${it.suggestion ? `<div class="suggest"><span>${esc(triager())} suggests <b>${esc(STATUSES[it.suggestion.status])}</b>${it.suggestion.reason ? ": " + esc(it.suggestion.reason) : ""}</span>
+      ${it.suggestion ? `<div class="suggest"><span>${esc(triager())} suggests ${[it.suggestion.status && `<b>${esc(STATUSES[it.suggestion.status])}</b>`, it.suggestion.release && `release <b>${esc(it.suggestion.release)}</b>`].filter(Boolean).join(" and ")}${it.suggestion.reason ? ": " + esc(it.suggestion.reason) : ""}</span>
         <button class="btn" data-sugg="1">Accept</button><button class="linkbtn" data-sugg="0">Dismiss</button></div>` : ""}
       <h2>${esc(it.title)}</h2>
       <div class="tags">${tagsHtml(it)}</div>
@@ -335,6 +335,18 @@ async function renderDetail(force) {
 }
 
 /* ---------- releases view ---------- */
+// What the agent suggests for a ticket whose status or release you set: "Done", "1.2.0" or "Done · 1.2.0".
+const suggested = (it) => [STATUSES[it.suggestion.status], it.suggestion.release].filter(Boolean).join(" · ");
+// Shipped or planned tickets the agent may fill in a release for: none set, not one you set or cleared, and not
+// asked about already since the ticket last changed (lib/triage.js, the same rule).
+const fillable = (it) => !it.release && !(it.locked || []).includes("release") && (it.status === "done" || it.status === "planned")
+  && !(it.releaseChecked && it.releaseChecked >= it.updatedAt);
+function fillBar() {
+  const n = scoped().filter(fillable).length;
+  if (!n) return "";
+  return `<div class="suggest rvfill"><span>${n} shipped or planned ticket${n === 1 ? " has" : "s have"} no release. ${esc(triager())} can read ${n === 1 ? "its thread" : "their threads"} and fill in the versions named there.</span>
+    <button class="btn" id="fillReleases" ${job.running ? "disabled" : ""}>Fill in releases</button></div>`;
+}
 const GROUPS = [["bug", "Bug fixes"], ["change", "Changes"], ["feature", "New features"]];
 const ONE = { bug: "bug fix", change: "change", feature: "new feature" };
 const relItems = (r) => [...items.values()].filter((it) => relKey(it) === r)
@@ -359,7 +371,7 @@ function renderReleases() {
   const v = $("#releasesView"), rel = releases();
   const unplanned = scoped().filter((it) => !it.release && it.status === "planned")
     .sort((a, b) => (TRANK[a.type] - TRANK[b.type]) || (sortKey(a) - sortKey(b)));
-  if (!rel.length && !unplanned.length) { v.innerHTML = `<div class="blank">No releases yet. Open a ticket and pick <b>+ New release…</b> next to its status to tag it.</div>`; return; }
+  if (!rel.length && !unplanned.length) { v.innerHTML = fillBar() + `<div class="blank">No releases yet. Open a ticket and pick <b>+ New release…</b> next to its status to tag it.</div>`; return; }
   const cards = rel.map((r) => {
     const list = relItems(r);
     const left = list.filter((it) => !CLOSED.has(it.status)).length;
@@ -381,7 +393,7 @@ function renderReleases() {
       <header class="rvhead"><h2>Planned, no release yet</h2><span class="rvcounts">${unplanned.length} ticket${unplanned.length === 1 ? "" : "s"}</span></header>
       <div class="rvlist">${unplanned.map(rvRow).join("")}</div>
     </article>`);
-  v.innerHTML = `<p class="rvintro muted">${rel.length} release${rel.length === 1 ? "" : "s"}, newest first. Tag tickets from the release picker next to a ticket's status.</p>` + cards.join("");
+  v.innerHTML = fillBar() + `<p class="rvintro muted">${rel.length} release${rel.length === 1 ? "" : "s"}, newest first. Tag tickets from the release picker next to a ticket's status. ${esc(triager())} tags them too when a post of yours names the version.</p>` + cards.join("");
 }
 let view = "tickets";
 function setView() {
@@ -498,6 +510,9 @@ document.addEventListener("click", async (e) => {
       case "doneQueue": { const r = await api("/api/queue/handoff", { method: "POST", body: JSON.stringify({ project: curProject()?.id }) }); await load(); toast(`Marked ${r.changed} ticket(s) handed off`); break; }
       case "clearQueue": { const r = await api("/api/queue/clear", { method: "POST", body: JSON.stringify({ project: curProject()?.id }) }); await load(); toast(`Cleared ${r.changed} ticket(s) from the queue`); break; }
       case "syncBtn": await api("/api/sync", { method: "POST", body: "{}" }); openPanel(); poll(); break;
+      case "fillReleases":
+        await api("/api/releases/fill", { method: "POST", body: JSON.stringify(projectFilter === "all" ? {} : { project: projectFilter }) });
+        openPanel(); poll(); break;
       case "filtBtn": { const open = $(".filters").classList.toggle("open"); b.setAttribute("aria-expanded", open); break; }
       case "syncClose": $("#syncPanel").hidden = true; break;
       case "pasteBtn": if (curProject()) $("#pasteProject").value = curProject().id; $("#pasteDlg").showModal(); $("#pasteText").focus(); break;
@@ -585,7 +600,8 @@ async function poll() {
     if (job.result) fresh = { created: new Set(job.result.created || []), updated: new Set(job.result.updated || []) };
     details.clear();
     await load();
-    if (job.result && !job.error) toast(`Sync done: ${job.result.created?.length || 0} new, ${job.result.updated?.length || 0} updated`);
+    if (job.result && !job.error) toast(job.result.filled !== undefined ? `Releases filled in: ${job.result.filled}`
+      : `Sync done: ${job.result.created?.length || 0} new, ${job.result.updated?.length || 0} updated`);
   } finally { polling = false; }
 }
 

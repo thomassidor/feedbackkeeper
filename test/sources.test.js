@@ -40,7 +40,7 @@ test("a new install starts empty: no projects, no tickets", () => {
   const dir = tempData();
   const r = node(dir, 'const { store } = await import("./lib/store.js"); const { PROJECTS } = await import("./lib/settings.js"); console.log(JSON.stringify([PROJECTS.length, Object.keys(store.db.items).length, store.db.version]))');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout), [0, 0, 3]);
+  assert.deepEqual(JSON.parse(r.stdout), [0, 0, 4]);
   assert.equal(fs.existsSync(path.join(dir, "settings.json")), false, "nothing is invented for a new install");
 });
 
