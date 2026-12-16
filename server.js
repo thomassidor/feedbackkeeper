@@ -22,7 +22,8 @@ catch (e) { console.error(e.message); process.exit(1); }
 
 const PUBLIC = path.join(ROOT, "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml", ".heic": "image/heic", ".json": "application/json" };
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml", ".heic": "image/heic", ".json": "application/json",
+  ".md": "text/markdown; charset=utf-8" };
 
 function send(res, status, body, type = "application/json", headers = {}) {
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", ...headers });
@@ -77,7 +78,7 @@ async function api(req, res, url) {
         sources: p.sources.map((s) => ({ id: s.id, type: s.type, kind: kindOf(s.type), enabled: s.enabled !== false,
           ...SOURCE_TYPES[s.type].describe(s, store.db.sources[p.id]?.[s.id]) })) })),
       config: { dataDir: DATA, imagesDir: IMAGES, model: triageSettings().model, agent: demo.on ? "The stand-in" : agentName(triageSettings()), demo: demo.on,
-        handoff: handoffSettings(), autoSync: autoSyncStatus() },
+        needsLogin: auth.needsLogin, handoff: handoffSettings(), autoSync: autoSyncStatus() },
     });
   }
 
@@ -152,9 +153,13 @@ async function api(req, res, url) {
   // Hands a brief to a coding agent through a link: the Claude desktop app (Code tab) with claude://code/new, which
   // opens a new session in repoPath with the brief typed in, or Cursor's prompt link (the window that's open).
   // Every brief is also saved to data/briefs/. A long brief doesn't fit in a link, so the link asks the agent to
-  // read the saved file instead.
+  // read the saved file instead. Opened from another computer (the browser sends its address as origin), the
+  // agent can't read the desk's files: it's asked to fetch the brief from /briefs/ instead, or, when the desk has
+  // a password it can't log in with, to take it from the clipboard (the browser copies it).
   if (parts[1] === "handoff" && m === "POST") {
-    const { name, markdown, project: projectId } = await json(req);
+    const { name, markdown, project: projectId, origin } = await json(req);
+    let from = "";
+    try { const o = new URL(origin); if (o.protocol === "http:" || o.protocol === "https:") from = o.origin; } catch { /* on this computer */ }
     const project = projectById(projectId);
     if (!project) return send(res, 400, { error: `Unknown project "${projectId}".` });
     if (!markdown || !markdown.trim()) return send(res, 400, { error: "The brief is empty." });
@@ -174,8 +179,11 @@ async function api(req, res, url) {
       : (q) => `claude://code/new?q=${encodeURIComponent(q)}${folder}`;
     let url = link(markdown), inline = true;
     if (url.length > MAX_LINK) {
-      url = link(`Read the feedback brief in ${file} and work through it as it describes.`);
-      inline = false;
+      const brief = from && !auth.needsLogin ? `${from}/briefs/${encodeURIComponent(path.basename(file))}` : null;
+      url = link(!from ? `Read the feedback brief in ${file} and work through it as it describes.`
+        : brief ? `Fetch the feedback brief from ${brief} (with curl, say) and work through it as it describes.`
+          : "The feedback brief is on the clipboard: paste it here and work through it as it describes.");
+      return send(res, 200, { url, file, inline: false, brief, paste: !!from && !brief });
     }
     return send(res, 200, { url, file, inline });
   }
@@ -274,6 +282,13 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/img/")) {
       const file = path.normalize(path.join(IMAGES, decodeURIComponent(url.pathname.slice(5))));
       if (!file.startsWith(IMAGES)) return send(res, 403, "Forbidden", "text/plain");
+      return serveFile(res, file);
+    }
+    // Saved briefs, for a coding agent on another computer (POST /api/handoff gives the link).
+    if (url.pathname.startsWith("/briefs/")) {
+      const dir = path.join(DATA, "briefs");
+      const file = path.normalize(path.join(dir, decodeURIComponent(url.pathname.slice(8))));
+      if (!file.startsWith(dir + path.sep) || path.extname(file) !== ".md") return send(res, 403, "Forbidden", "text/plain");
       return serveFile(res, file);
     }
     const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);

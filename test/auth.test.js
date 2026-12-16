@@ -93,6 +93,7 @@ test("with a password: log in, use the desk, log out", async () => {
       assert.equal((await s.call("GET", f)).status, 200, f);
     }
     assert.equal((await s.call("GET", "/img/../settings.json")).status, 303, "data files stay behind the login");
+    assert.equal((await s.call("GET", "/briefs/ta-001-bug.md")).status, 303, "so do briefs");
 
     // A wrong password, then the right one too soon after: wait.
     r = await s.call("POST", "/api/login", { body: { password: "nope" } });
