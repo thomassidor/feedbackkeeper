@@ -12,17 +12,22 @@
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <div class="brandrow"><svg class="mark" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M13 7h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H21l-8 7.5V33a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z" fill="#1C0E1F" stroke="#FF7A5C" stroke-width="2.4" stroke-linejoin="round"/><g fill="none" stroke-width="3.6" stroke-linecap="round"><path d="M13.5 14.5h21" stroke="#FF6F83"/><path d="M13.5 20h14" stroke="#F0B048"/><path d="M13.5 25.5h18" stroke="#4FCDB6"/></g></svg><h1>Feedbackkeeper</h1><select class="sel projsel" id="projectSel" aria-label="Project" hidden></select></div>
-      <span class="sub" id="sub">Loading…</span>
+      <svg class="mark" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M13 7h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H21l-8 7.5V33a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z" fill="#1C0E1F" stroke="#FF7A5C" stroke-width="2.4" stroke-linejoin="round"/><g fill="none" stroke-width="3.6" stroke-linecap="round"><path d="M13.5 14.5h21" stroke="#FF6F83"/><path d="M13.5 20h14" stroke="#F0B048"/><path d="M13.5 25.5h18" stroke="#4FCDB6"/></g></svg><h1>Feedbackkeeper</h1><span class="demotag" id="demoTag" title="Made-up projects and feedback. Changes are thrown away when the demo stops." hidden>Demo</span>
+      <select class="sel projsel" id="projectSel" aria-label="Project" hidden></select>
     </div>
+    <!-- How things stand, in a few words; open it for each source and the next automatic sync. -->
+    <details class="status" id="status">
+      <summary id="sub">Loading…</summary>
+      <div class="statuspop" id="statusPop"></div>
+    </details>
     <nav class="views" aria-label="View">
       <a href="#" id="viewTickets" aria-current="page">Tickets</a>
       <a href="#releases" id="viewReleases">Releases</a>
       <a href="#settings" id="viewSettings">Settings</a>
     </nav>
     <div class="actions-top">
-      <button class="btn sync" id="syncBtn" title="Fetch new feedback from every source, then triage it">Sync</button>
       <button class="btn ghost" id="pasteBtn">Add feedback</button>
+      <button class="btn sync" id="syncBtn" title="Fetch new feedback from every source, then triage it">Sync</button>
     </div>
   </header>
 

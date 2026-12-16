@@ -172,7 +172,7 @@ A review's rating, app version and device go to the triage agent with its text. 
 
 Pointing a source somewhere else (another topic, category, tag, repo, app, channel or forum) starts its progress over: the new place is read from the start (or from `since`). Changing `labels` or `pullRequests` applies to issues that change from then on.
 
-The picker next to the title switches between **All projects** and one project; the desk remembers the choice. It scopes the list, the filters, the Releases view, the queue and the header line (open tickets, and how far each source has been read). In **All projects**, every ticket shows its project.
+The picker next to the title switches between **All projects** and one project; the desk remembers the choice. It scopes the list, the filters, the Releases view, the queue and the header's status (open tickets and the last sync; tap it to see how far each source has been read). In **All projects**, every ticket shows its project.
 
 - Releases belong to a project, so My App 1.2.0 and another project's 1.2.0 are separate releases.
 - A coding session works in one repo, so **Open queue** needs the queue to hold one project's tickets: pick that project at the top first. Copy and download work for a mixed queue; the brief names each ticket's project.
