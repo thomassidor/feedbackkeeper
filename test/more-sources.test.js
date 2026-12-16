@@ -243,7 +243,7 @@ test("the settings page checks the new kinds of link and saves their lists", asy
   const { dir, cfg, publicKey } = setup(svc.base);
   keys.publicKey = publicKey;
   fs.rmSync(path.join(dir, "settings.json"));
-  const port = 4900 + Math.floor(Math.random() * 400);
+  const port = 5600 + Math.floor(Math.random() * 400);   // a range no other test file uses (they run in parallel)
   const server = spawn(process.execPath, ["server.js"], { cwd: ROOT, env: env(dir, cfg, { PORT: String(port) }) });
   await new Promise((resolve, reject) => {
     server.stdout.on("data", (d) => { if (/running at/.test(d)) resolve(); });
