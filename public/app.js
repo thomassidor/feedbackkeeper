@@ -87,9 +87,13 @@ const hand = () => cfg?.handoff || { target: "claude", name: "Claude Code" };
 const canOpen = () => hand().target !== "other";
 const handShort = () => (hand().target === "claude" ? "Claude" : hand().name);
 const triager = () => cfg?.agent || "Claude";
+// Opened from another computer than the desk's, the agent can't read the desk's files: briefs link to the desk's
+// copies instead, unless it has a password (the agent can't log in), and then only to the originals.
+const remote = () => !/^(localhost|127(\.\d+){3}|\[::1\])$/i.test(location.hostname);
+const deskCopies = () => !remote() ? "files" : cfg?.needsLogin ? null : "urls";
 function imgLines(it) {
   return (it.images || []).map((im) => {
-    const where = im.path ? `\`${im.path}\`` : "";
+    const where = deskCopies() === "files" ? (im.path ? `\`${im.path}\`` : "") : deskCopies() === "urls" && im.local ? location.origin + im.local : "";
     const url = im.url ? ` (${im.url})` : "";
     const from = im.post ? ` — post #${im.post}` : im.assetFile ? " — attached here" : "";
     return `- ${im.caption || "Image"}${from}: ${where || im.url}${where ? url : ""}`;
@@ -110,7 +114,8 @@ function handoffMd(it) {
   if (it.task) L.push("### Suggested task", it.task, "");
   if (it.criteria?.length) { L.push("### Acceptance criteria"); it.criteria.forEach((c) => L.push(`- [ ] ${c}`)); L.push(""); }
   if (it.images?.length) {
-    L.push("### Images", "_Saved locally: open the files to look at them. URLs are the originals._");
+    L.push("### Images", { files: "_Saved locally: open the files to look at them. URLs in brackets are the originals._",
+      urls: "_Copies on the desk (fetch them, with curl say). URLs in brackets are the originals._" }[deskCopies()] || "_The originals' URLs._");
     L.push(...imgLines(it), "");
   }
   if (it.posts?.length) {
@@ -439,10 +444,13 @@ async function copy(text, done = `Copied. Paste it into ${hand().name}.`) {
 }
 // Starts a new session in Claude Code (the desktop app's Code tab) or Cursor, with the brief typed in, ready to send.
 async function openInAgent(name, text, project) {
-  const r = await api("/api/handoff", { method: "POST", body: JSON.stringify({ name, markdown: text, project }) });
+  const r = await api("/api/handoff", { method: "POST", body: JSON.stringify({ name, markdown: text, project, ...(remote() ? { origin: location.origin } : {}) }) });
   if (!r.url) { await copy(text); return; }
+  // Copied before the link opens, so a blocked clipboard's download and message aren't lost.
+  if (r.paste) await copy(text, `Opening ${hand().name}. The brief is long and on your clipboard: paste it in, then send it.`);
   location.href = r.url;
-  toast(r.inline ? `Opening ${hand().name}. Check the brief, then send it.` : `Opening ${hand().name}. The brief is long, so it's asked to read it from data/briefs/.`);
+  if (!r.paste) toast(r.inline ? `Opening ${hand().name}. Check the brief, then send it.`
+    : `Opening ${hand().name}. The brief is long, so it's asked to read it from ${r.brief ? "the desk" : "data/briefs/"}.`);
 }
 async function flushNotes() {
   const n = $("#notes"); if (!n || !noteDirty) return;

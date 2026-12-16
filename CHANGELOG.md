@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Briefs from another computer.** With the desk on a server, a brief opened or copied on your PC links
+  to the desk's copies of its images (`/img/…`) instead of paths only the server can read, and a brief
+  too long for a link is fetched from the desk's new `/briefs/` address. With a password, which the
+  agent can't use, images keep their original URLs and a long brief goes by the clipboard.
+
 - **Automatic sync.** Settings → Automatic sync has the desk sync on its own while it runs, every 15
   minutes to once a day, counted from the last sync; one that was due while the desk was off runs a
   minute after it starts. An open desk picks up the new tickets by itself.

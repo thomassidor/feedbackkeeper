@@ -186,7 +186,7 @@ The picker next to the title switches between **All projects** and one project; 
 
 ## The brief for your coding agent
 
-**Copy** (or the queue's **Copy**) produces markdown with your notes first, then the summary, thread status, suggested task, acceptance criteria, the **local paths of the images** (so the agent can open them), and every message's **original text**. **Download .md** saves the same as a file. Any coding agent can take it: paste it into Codex, GitHub Copilot, Gemini CLI, Aider or whatever you use, or point the agent at the file.
+**Copy** (or the queue's **Copy**) produces markdown with your notes first, then the summary, thread status, suggested task, acceptance criteria, the **images** (their local paths so the agent can open them, or links when you're on another computer), and every message's **original text**. **Download .md** saves the same as a file. Any coding agent can take it: paste it into Codex, GitHub Copilot, Gemini CLI, Aider or whatever you use, or point the agent at the file.
 
 **Settings → Coding agent** chooses what **Open** does and what the buttons say. Until you choose, it follows triage: Claude Code if triage runs there, otherwise copying for the triage agent ("Copy for Codex").
 
@@ -195,6 +195,8 @@ The picker next to the title switches between **All projects** and one project; 
 - **Another agent**, with its name ("Codex"): no **Open** button; **Copy for Codex** is the main one.
 
 Each brief that's opened is also saved in `data/briefs/`. A brief too long for a link (roughly 8,000 characters once encoded) opens with a short prompt that tells the agent to read the saved file instead.
+
+**On another computer than the desk's** (the desk on a server, you browsing from your PC), the agent can't open the desk's files, so briefs give the desk's addresses instead: images as `http://server.local:4321/img/…`, and a long brief as `http://server.local:4321/briefs/…`, which the agent is asked to fetch. With a password the agent can't log in, so images are given by their original URLs, and a long brief is put on your clipboard to paste into the session that opens.
 
 ## Two accounts
 

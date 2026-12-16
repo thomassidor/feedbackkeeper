@@ -162,6 +162,19 @@ test("older settings still work, the agent is chosen and checked, and hand-offs 
     assert.deepEqual([r.body.handoff.target, r.body.handoff.name], ["cursor", "Cursor"]);
     r = await call("POST", "/api/handoff", brief);
     assert.equal(r.body.url, "cursor://anysphere.cursor-deeplink/prompt?text=%23%20Brief%0A%0AFix%20it.");
+    // A brief too long for a link: read from data/briefs/ on this computer, fetched from the desk from another one.
+    const long = { ...brief, name: "ta-002-change", markdown: "# Long\n\n" + "x".repeat(9000) };
+    r = await call("POST", "/api/handoff", long);
+    assert.equal(r.body.inline, false);
+    assert.match(decodeURIComponent(r.body.url), /Read the feedback brief in .*ta-002-change\.md/);
+    r = await call("POST", "/api/handoff", { ...long, origin: "http://server.local:4321" });
+    assert.deepEqual([r.body.brief, r.body.paste], ["http://server.local:4321/briefs/ta-002-change.md", false]);
+    assert.match(decodeURIComponent(r.body.url), /Fetch the feedback brief from http:\/\/server.local:4321\/briefs\/ta-002-change\.md/);
+    const got = await fetch(`http://127.0.0.1:${port}/briefs/ta-002-change.md`);
+    assert.equal(got.headers.get("content-type"), "text/markdown; charset=utf-8");
+    assert.equal(await got.text(), long.markdown);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/briefs/..%2Fsettings.json`)).status, 403, "only briefs");
+    assert.equal((await call("GET", "/api/state")).body.config.needsLogin, false);
     r = await call("PUT", "/api/settings/handoff", { target: "other", name: "Codex" });
     assert.deepEqual([r.body.handoff.name], ["Codex"]);
     r = await call("POST", "/api/handoff", brief);
