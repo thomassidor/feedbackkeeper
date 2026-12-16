@@ -12,6 +12,8 @@ let items = new Map(), cfg = {}, job = {}, pending = 0, projects = [];
 let projectFilter = "all";             // "all" or a project id: scopes the list, releases, queue and header
 try { projectFilter = localStorage.getItem("fk.project") || "all"; } catch {}
 let sel = null, typeFilter = "all", tagFilter = "all", sourceFilter = "all", releaseFilter = "all";
+let sortBy = "status";                 // "status", "asked" (most people first) or "new"; the desk remembers it
+try { sortBy = localStorage.getItem("fk.sort") || "status"; } catch {}
 const details = new Map();            // id -> item with original post text
 let fresh = { created: new Set(), updated: new Set() };
 
@@ -63,6 +65,13 @@ function postLabel(p) {
   if (kind === "pasted") return "pasted";
   return p.topic ? `#${p.n} · ${p.thread || "topic " + p.topic}` : `#${p.n}`;
 }
+// How many people asked for a ticket: everyone who reported it or said they want it too, plus 👍 on its issues.
+const asked = (it) => (it.reporters || []).length + (it.votes || 0);
+const ORDER = {
+  status: (a, b) => (RANK[a.status] - RANK[b.status]) || (TRANK[a.type] - TRANK[b.type]) || (sortKey(a) - sortKey(b)),
+  asked: (a, b) => (asked(b) - asked(a)) || ORDER.status(a, b),
+  new: (a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")) || (sortKey(b) - sortKey(a)),
+};
 function sortKey(it) { return it.firstPost ?? 9000 + Date.parse(it.createdAt || 0) / 1e12; }
 // Newest first, comparing the numeric parts so 1.10.0 sorts above 1.9.2.
 const cmpRelease = (a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: "base" });
@@ -157,7 +166,7 @@ function visible() {
     if (releaseFilter === "none" ? it.release : releaseFilter !== "all" && relKey(it) !== releaseFilter) return false;
     if (q && !`${it.id} ${it.title} ${it.area} ${it.release || ""} ${(it.reporters || []).join(" ")} ${it.summary} ${it.notes}`.toLowerCase().includes(q)) return false;
     return true;
-  }).sort((a, b) => (RANK[a.status] - RANK[b.status]) || (TRANK[a.type] - TRANK[b.type]) || (sortKey(a) - sortKey(b)));
+  }).sort(ORDER[sortBy] || ORDER.status);
 }
 function renderFilters() {
   const showClosed = $("#showClosed").checked;
@@ -183,6 +192,7 @@ function renderFilters() {
   $("#releaseSel").innerHTML = `<option value="all">All releases</option><option value="none">No release (${rc("none")})</option>` +
     rel.map((r) => `<option value="${esc(r)}">${esc(relName(r))} (${rc(r)})</option>`).join("");
   $("#releaseSel").value = releaseFilter;
+  $("#sortSel").value = sortBy;
   // On phones the dropdowns sit behind a Filters button; its badge says how many are set.
   const set = [tagFilter, sourceFilter, releaseFilter].filter((f) => f !== "all").length + (showClosed ? 1 : 0);
   $("#filtN").textContent = set; $("#filtN").hidden = !set;
@@ -209,6 +219,7 @@ function renderList() {
           <span class="mono">${it.firstPost ? "#" + it.firstPost : (k => k ? SRC_LABEL[k] : it.posts?.[0]?.role === "developer" ? "idea" : "pasted")([it.source?.kind, ...sourcesOf(it)].find((k) => k && k !== "pasted" && sourcesOf(it).has(k)))}</span>
           ${fresh.created.has(it.id) ? `<span class="flag new">new</span>` : fresh.updated.has(it.id) ? `<span class="flag new">updated</span>` : ""}
           ${it.suggestion ? `<span class="flag sugg">◆ suggests ${esc(suggested(it))}</span>` : ""}
+          ${asked(it) > 1 ? `<span class="flag" title="${asked(it)} people asked for this${it.votes ? `, ${it.votes} of them with a 👍` : ""}">${asked(it)} asked</span>` : ""}
           ${it.notes?.trim() ? `<span class="flag">✎ notes</span>` : ""}
           ${it.queued ? `<span class="flag">● queued</span>` : ""}
           ${it.handedOffAt ? `<span class="flag" style="color:var(--ok)">↗ handed off</span>` : ""}
@@ -289,7 +300,7 @@ async function renderDetail(force) {
         <button class="btn" data-sugg="1">Accept</button><button class="linkbtn" data-sugg="0">Dismiss</button></div>` : ""}
       <h2>${esc(it.title)}</h2>
       <div class="tags">${tagsHtml(it)}</div>
-      <div class="src"><b>${esc(projectOf(it).name)}</b> · ${it.source ? (it.source.url ? `<a href="${esc(it.source.url)}" target="_blank" rel="noopener">${esc(it.source.name)}</a>` : esc(it.source.name)) : ""} · from ${esc((it.reporters || []).join(", ") || "—")}</div>
+      <div class="src"><b>${esc(projectOf(it).name)}</b> · ${it.source ? (it.source.url ? `<a href="${esc(it.source.url)}" target="_blank" rel="noopener">${esc(it.source.name)}</a>` : esc(it.source.name)) : ""} · from ${esc((it.reporters || []).join(", ") || "—")}${it.votes ? ` · ${it.votes} more with a 👍` : ""}</div>
     </div>
 
     <section class="blk"><h3>Your notes for ${esc(hand().name)}</h3>
@@ -566,6 +577,7 @@ document.addEventListener("change", async (e) => {
     if (e.target.id === "tagSel") { tagFilter = e.target.value; renderList(); if (sel) renderDetail(); }
     if (e.target.id === "sourceSel") { sourceFilter = e.target.value; renderList(); }
     if (e.target.id === "releaseSel") { releaseFilter = e.target.value; renderList(); }
+    if (e.target.id === "sortSel") { sortBy = e.target.value; try { localStorage.setItem("fk.sort", sortBy); } catch {} renderList(); }
     if (e.target.id === "releasePick" && it && e.target.value === "__new") {
       // Swap the dropdown for a text box to name the new release; Enter saves, Escape cancels.
       const input = Object.assign(document.createElement("input"), { id: "releaseIn", className: "sel relin", placeholder: "e.g. 1.2.0" });

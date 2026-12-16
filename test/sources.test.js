@@ -105,7 +105,7 @@ function fakeServices() {
     ] } },
     // GitHub: issue 1 (labelled bug, one comment), issue 2 (another label) and pull request 3.
     "/gh/repos/o/r/issues": [
-      { number: 1, title: "Crash on start", body: "It crashes. ![screenshot](https://img.example.com/crash.png)", user: { login: "bob" }, labels: [{ name: "bug" }],
+      { number: 1, title: "Crash on start", body: "It crashes. ![screenshot](https://img.example.com/crash.png)", user: { login: "bob" }, labels: [{ name: "bug" }], reactions: { "+1": 4, heart: 1 },
         state: "open", comments: 1, created_at: T("06"), updated_at: T("07"), html_url: "https://github.com/o/r/issues/1", url: "x" },
       { number: 2, title: "How do I…", body: "", user: { login: "bob" }, labels: [{ name: "question" }], state: "open", comments: 0, created_at: T("06"), updated_at: T("06"), html_url: "h", url: "x" },
       { number: 3, title: "Fix crash", body: "", user: { login: "eve" }, labels: [{ name: "bug" }], pull_request: {}, state: "open", comments: 0, created_at: T("06"), updated_at: T("06"), html_url: "h", url: "x" },
@@ -115,7 +115,7 @@ function fakeServices() {
     ],
     // GitLab: one issue with an upload; its comments need a token, as on gitlab.com.
     "/gl/api/v4/projects/g%2Fp/issues": [
-      { iid: 4, title: "Slow sync", description: "Takes ages ![graph](/uploads/abc/graph.png)", author: { username: "carol" }, state: "opened", labels: [],
+      { iid: 4, title: "Slow sync", description: "Takes ages ![graph](/uploads/abc/graph.png)", author: { username: "carol" }, state: "opened", labels: [], upvotes: 2,
         user_notes_count: 2, created_at: T("08"), updated_at: T("08"), web_url: "http://gl/g/p/-/issues/4" },
     ],
   };
@@ -158,6 +158,8 @@ test("forum categories, GitHub issues and GitLab issues are fetched, filed and r
     assert.equal(msgs["shop/gh:1"].images[0].url, "https://img.example.com/crash.png");
     assert.equal(msgs["shop/gl:4"].images[0].url, `${base}/gl/g/p/uploads/abc/graph.png`);
     assert.equal(msgs["shop/gl:4"].kind, "gitlab");
+    assert.equal(msgs["shop/gh:1"].votes, 4, "👍 on an issue are its votes");
+    assert.equal(msgs["shop/gl:4"].votes, 2, "upvotes on a GitLab issue are its votes");
 
     const db = readJson(dir, "db.json");
     const tickets = Object.values(db.items);
