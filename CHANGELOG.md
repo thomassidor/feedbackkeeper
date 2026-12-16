@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-16
+
 - **A tidier header.** One row on a computer: the name, the project, a short status ("6 open of 10 ·
   synced 12 min ago"), the views, Add feedback and Sync. The status opens a popover with each source
   and the next automatic sync. Two rows on a phone.
@@ -103,7 +105,8 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thomassidor/feedbackkeeper/releases/tag/v0.1.0
