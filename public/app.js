@@ -93,7 +93,9 @@ const tagsHtml = (it) => relTagHtml(it) + tagsOf(it).map((w) => `<button class="
 // Where tickets go (Settings, "Coding agent"): Claude Code or Cursor open with a link; any other agent gets the
 // brief copied or downloaded. And which agent triages, for "… suggests".
 const hand = () => cfg?.handoff || { target: "claude", name: "Claude Code" };
-const canOpen = () => hand().target !== "other";
+// "none" on Settings → Coding agent: no queue, no hand-off marks, no Open; briefs can still be copied.
+const handOff = () => hand().target === "none";
+const canOpen = () => hand().target !== "other" && !handOff();
 const handShort = () => (hand().target === "claude" ? "Claude" : hand().name);
 const triager = () => cfg?.agent || "Claude";
 // Opened from another computer than the desk's, the agent can't read the desk's files: briefs link to the desk's
@@ -221,8 +223,8 @@ function renderList() {
           ${it.suggestion ? `<span class="flag sugg">◆ suggests ${esc(suggested(it))}</span>` : ""}
           ${asked(it) > 1 ? `<span class="flag" title="${asked(it)} people asked for this${it.votes ? `, ${it.votes} of them with a 👍` : ""}">${asked(it)} asked</span>` : ""}
           ${it.notes?.trim() ? `<span class="flag">✎ notes</span>` : ""}
-          ${it.queued ? `<span class="flag">● queued</span>` : ""}
-          ${it.handedOffAt ? `<span class="flag" style="color:var(--ok)">↗ handed off</span>` : ""}
+          ${it.queued && !handOff() ? `<span class="flag">● queued</span>` : ""}
+          ${it.handedOffAt && !handOff() ? `<span class="flag" style="color:var(--ok)">↗ handed off</span>` : ""}
         </div>
       </div>
     </li>`).join("");
@@ -261,7 +263,7 @@ function renderHeader() {
   $("#copyQueue").title = `Copy all queued tickets as one brief for ${hand().name}`;
   const nextAt = (job?.autoSync || cfg?.autoSync)?.nextAt;
   $("#syncBtn").title = `Fetch new feedback from every source, then triage it with ${triager()}${nextAt ? `. Next automatic sync: ${new Date(nextAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`;
-  $("#queueBar").hidden = !q;
+  $("#queueBar").hidden = !q || handOff();
   const b = $("#syncBtn");
   b.disabled = !!job.running; b.classList.toggle("busy", !!job.running);
   b.textContent = job.running ? "Syncing…" : pending ? `Sync (${pending} waiting)` : "Sync";
@@ -275,7 +277,7 @@ async function renderDetail(force) {
   const base = sel && items.get(sel);
   $("#main").classList.toggle("showing", !!base);
   if (!projects.length) { d.innerHTML = ""; return; }
-  if (!base) { d.innerHTML = `<div class="blank">Pick a ticket to read the context, add your notes and copy a brief for ${esc(hand().name)}.</div>`; return; }
+  if (!base) { d.innerHTML = `<div class="blank">Pick a ticket to read the context${handOff() ? " and add your notes" : `, add your notes and copy a brief for ${esc(hand().name)}`}.</div>`; return; }
   const notesEl = d.querySelector("#notes");
   if (!force && notesEl && notesEl.dataset.id === base.id && (document.activeElement === notesEl || noteDirty)) return;
   let it;
@@ -304,9 +306,9 @@ async function renderDetail(force) {
       <div class="src"><b>${esc(projectOf(it).name)}</b> · ${it.source ? (it.source.url ? `<a href="${esc(it.source.url)}" target="_blank" rel="noopener">${esc(it.source.name)}</a>` : esc(it.source.name)) : ""} · from ${esc((it.reporters || []).join(", ") || "—")}${it.votes ? ` · ${it.votes} more with a 👍` : ""}</div>
     </div>
 
-    <section class="blk"><h3>Your notes for ${esc(hand().name)}</h3>
+    <section class="blk"><h3>${handOff() ? "Your notes" : `Your notes for ${esc(hand().name)}`}</h3>
       <textarea class="notes" id="notes" data-id="${esc(it.id)}" placeholder="Decisions, constraints, the approach you want, what to leave alone…"></textarea>
-      <div class="savehint" id="savehint">${it.handedOffAt ? "Handed off " + new Date(it.handedOffAt).toLocaleString() : ""}</div>
+      <div class="savehint" id="savehint">${it.handedOffAt && !handOff() ? "Handed off " + new Date(it.handedOffAt).toLocaleString() : ""}</div>
     </section>
 
     <section class="blk"><h3>What users reported</h3><p>${esc(it.summary)}</p></section>
@@ -336,10 +338,10 @@ async function renderDetail(force) {
 
     <div class="actions">
       ${canOpen() ? `<button class="btn primary" id="openOne" title="Start a new ${esc(hand().name)} session${hand().target === "claude" && projectOf(it).repoPath ? " in " + esc(projectOf(it).repoPath) : ""} with this brief typed in">Open in ${esc(hand().name)}</button>` : ""}
-      <button class="btn${canOpen() ? "" : " primary"}" id="copyOne">Copy for ${esc(hand().name)}</button>
+      <button class="btn${canOpen() || handOff() ? "" : " primary"}" id="copyOne">${handOff() ? "Copy brief" : `Copy for ${esc(hand().name)}`}</button>
       <button class="btn" id="dlOne">Download .md</button>
-      <button class="btn" id="queueOne">${it.queued ? "Remove from queue" : "Add to queue"}</button>
-      <button class="btn" id="markOne">${it.handedOffAt ? "Clear handed off" : "Mark handed off"}</button>
+      ${handOff() ? "" : `<button class="btn" id="queueOne">${it.queued ? "Remove from queue" : "Add to queue"}</button>
+      <button class="btn" id="markOne">${it.handedOffAt ? "Clear handed off" : "Mark handed off"}</button>`}
     </div>`;
   const n = d.querySelector("#notes");
   n.value = noteDirty && notesEl?.dataset.id === it.id ? notesEl.value : it.notes || "";
@@ -486,7 +488,7 @@ function legacyCopy(text) {
   ta.remove();
   return ok;
 }
-async function copy(text, done = `Copied. Paste it into ${hand().name}.`) {
+async function copy(text, done = handOff() ? "Copied." : `Copied. Paste it into ${hand().name}.`) {
   let ok = false;
   if (navigator.clipboard && window.isSecureContext) {
     try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = false; }

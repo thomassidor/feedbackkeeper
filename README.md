@@ -196,6 +196,7 @@ The picker next to the title switches between **All projects** and one project; 
 - **Claude Code**: **Open in Claude Code** (or **Open queue in Claude**) sends the brief straight to the Claude desktop app. A new Code session opens in `repoPath` with the brief typed in. The desktop app asks you to confirm the folder, then you check the brief and send it. The session uses whichever account the desktop app is signed in to.
 - **Cursor**: **Open in Cursor** puts the brief in Cursor's chat, through Cursor's prompt link. Cursor uses the window that's open, so open the project's folder there first.
 - **Another agent**, with its name ("Codex"): no **Open** button; **Copy for Codex** is the main one.
+- **None**: for working from your own notes. The queue, the "handed off" marks, and **Open** are hidden, and the notes are just "Your notes". **Copy brief** and **Download .md** stay.
 
 Each brief that's opened is also saved in `data/briefs/`. A brief too long for a link (roughly 8,000 characters once encoded) opens with a short prompt that tells the agent to read the saved file instead.
 

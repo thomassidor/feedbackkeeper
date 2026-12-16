@@ -198,6 +198,7 @@ async function api(req, res, url) {
     const repo = abs ? repoPath : path.resolve(repoPath);
     const folder = repoPath ? `&folder=${encodeURIComponent(repo)}` : "";
     const { target } = handoffSettings();
+    if (target === "none") return send(res, 400, { error: "Hand-off is turned off on the Settings page." });
     if (target === "other") return send(res, 200, { url: null, file, inline: false });
     const link = target === "cursor" ? (q) => `cursor://anysphere.cursor-deeplink/prompt?text=${encodeURIComponent(q)}`
       : (q) => `claude://code/new?q=${encodeURIComponent(q)}${folder}`;
