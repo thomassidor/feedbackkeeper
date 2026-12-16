@@ -1,4 +1,4 @@
-/* The settings page (#settings): projects and their sources, Claude, tokens, and where this desk keeps its files.
+/* The settings page (#settings): projects and their sources, triage, the coding agent, tokens, and where this desk keeps its files.
    Uses app.js's helpers ($, esc, api, toast, load, SRC_LABEL). Edits go into a draft until Save. */
 
 let S = null;          // GET /api/settings
@@ -45,21 +45,22 @@ async function renderSettings() {
     try { await loadSettings(); } catch (e) { v.innerHTML = `<div class="blank">Couldn't load the settings: ${esc(e.message)}</div>`; return; }
   }
   if (!S.projects.length && !draft) newDraft();
-  const typed = $("#claudeForm")?.elements.prompt.value; // unsaved instructions survive a re-render
+  const typed = $("#triageForm")?.elements.prompt.value; // unsaved instructions survive a re-render
   v.innerHTML = `<div class="setwrap">
     ${draft ? projectEditor() : projectList()}
-    ${claudeCard()}
+    ${triageCard()}
+    ${handoffCard()}
     ${tokenCard()}
     ${deskCard()}
   </div>`;
   if (draft) fillDraft();
-  const cf = $("#claudeForm"); if (cf) cf.elements.prompt.value = typed ?? (S.claude.prompt || S.claude.defaultPrompt);
+  const cf = $("#triageForm"); if (cf) cf.elements.prompt.value = typed ?? (S.triage.prompt || S.triage.defaultPrompt);
 }
 
 function projectList() {
   return `<article class="card">
     <header class="cardhead"><h2>Projects</h2><button class="btn" data-s="newProject">+ Add project</button></header>
-    <p class="muted cardintro">Each project has its own tickets, releases and Claude Code folder, and reads feedback from its sources.</p>
+    <p class="muted cardintro">Each project has its own tickets, releases and repo folder, and reads feedback from its sources.</p>
     <ul class="plist">${S.projects.map((p) => `
       <li>
         <div class="pmain">
@@ -96,23 +97,23 @@ function projectEditor() {
   const d = draft, locked = !d.isNew && d.tickets > 0;
   return `<article class="card">
     <header class="cardhead"><h2>${d.isNew ? (S.projects.length ? "New project" : "Set up your first project") : `Edit ${esc(d.name)}`}</h2></header>
-    ${d.isNew && !S.projects.length ? `<p class="cardintro">Feedbackkeeper reads feedback from your project's forum threads and issue trackers, has Claude file it as bugs, changes and new features, and writes briefs for Claude Code. Start with the project and where its feedback comes from.</p>` : ""}
+    ${d.isNew && !S.projects.length ? `<p class="cardintro">Feedbackkeeper reads feedback from your project's forum threads and issue trackers, has a coding agent (Claude Code, Codex, Gemini CLI or your own) file it as bugs, changes and new features, and writes briefs for the coding agent you work with. Start with the project and where its feedback comes from.</p>` : ""}
     <form id="projForm" class="pform" novalidate>
       <div class="grid2">
         <label>Name<input class="inp" name="name" required autocomplete="off" placeholder="My App"></label>
         <label>Ticket prefix<input class="inp mono" name="prefix" maxlength="8" autocomplete="off" ${locked ? "readonly" : ""} placeholder="ma">
           <small>${locked ? `Fixed: ${d.tickets} tickets already start with it.` : "Ticket ids start with it: “ma” gives ma-001."}</small></label>
         <label class="wide">Repository<input class="inp" name="repoUrl" autocomplete="off" placeholder="https://github.com/you/my-app">
-          <small>Named in briefs and in Claude's prompt.</small></label>
+          <small>Named in briefs and in the triage prompt.</small></label>
         <label class="wide">Local checkout<input class="inp mono" name="repoPath" autocomplete="off" placeholder="D:\\code\\my-app  or  ~/code/my-app">
-          <small>Where <b>Open in Claude Code</b> starts its session, on the computer you open the desk from.</small></label>
+          <small>Where <b>Open in Claude Code</b> starts its session, on the computer you open the desk from. Also named in briefs.</small></label>
         <label class="wide">What it is<textarea class="inp" name="about" rows="2" placeholder="a mobile app for tracking houseplants"></textarea>
-          <small>One sentence for Claude: "You triage user feedback for ${esc(d.name || "My App")}, …"</small></label>
+          <small>One sentence for the triage agent: "You triage user feedback for ${esc(d.name || "My App")}, …"</small></label>
         <label class="wide">Tags<textarea class="inp" name="tags" rows="2" placeholder='the screen or feature it concerns (e.g. "Watering", "Reminders")'></textarea>
-          <small>What Claude tags tickets with. Empty: the parts of the project they concern.</small></label>
+          <small>What the agent tags tickets with. Empty: the parts of the project they concern.</small></label>
         <label>Tags are called<input class="inp" name="tagLabel" autocomplete="off" placeholder="tags"></label>
-        <label class="wide">Notes for Claude<textarea class="inp" name="notes" rows="3" maxlength="4000" placeholder='e.g. "Sync" means the cloud backup. Crashes on Android 9 are a known upstream bug.'></textarea>
-          <small>Anything else Claude should know when it files this project's feedback: what users call things, what's out of scope, how you like tickets split. Added to the end of the prompt.</small></label>
+        <label class="wide">Notes for the agent<textarea class="inp" name="notes" rows="3" maxlength="4000" placeholder='e.g. "Sync" means the cloud backup. Crashes on Android 9 are a known upstream bug.'></textarea>
+          <small>Anything else the triage agent should know when it files this project's feedback: what users call things, what's out of scope, how you like tickets split. Added to the end of the prompt.</small></label>
         ${d.isNew ? "" : `<label class="check end"><input type="checkbox" name="enabled"> Sync this project and show its tickets</label>`}
       </div>
       <p class="idline muted small">${d.isNew ? `Id: <span class="mono" id="idPreview">${esc(d.id || "—")}</span> (from the name; it can't change later)` : `Id: <span class="mono">${esc(d.id)}</span>`}</p>
@@ -153,21 +154,52 @@ function foundCard() {
   </div>`;
 }
 
-function claudeCard() {
-  const c = S.claude;
-  const models = ["sonnet", "opus", "haiku"];
+// How each agent runs, for the card's first line.
+const AGENT_NOTE = {
+  claude: "with tools turned off. With a Claude subscription it counts toward your plan's limits.",
+  codex: "in a read-only sandbox, its answer held to the ticket format. With a ChatGPT plan it counts toward that plan's limits.",
+  gemini: "in plan mode, so it can't change anything. Gemini CLI can't be held to the ticket format, so the desk checks each answer and asks once more when it doesn't fit.",
+  command: "with the prompt on stdin; it prints the JSON answer (README, \"Your own command\"). The desk checks it and asks once more when it doesn't fit.",
+};
+let agentPick = null;   // an agent picked on the card but not saved yet
+
+function triageCard() {
+  const c = S.triage;
+  const id = agentPick || c.agent;
+  const a = c.agents.find((x) => x.id === id) || c.agents[0];
+  const model = c.models[id] || "";
   return `<article class="card">
-    <header class="cardhead"><h2>Claude</h2></header>
-    <p class="muted cardintro">${c.demo ? "In the demo a stand-in answers instead of Claude, so nothing is sent anywhere and nothing is used. The real desk runs" : "Triage runs"} <span class="mono">${esc(c.demo ? "claude" : c.command)}</span> (Claude Code) on this computer, with tools turned off. With a Claude subscription it counts toward your plan's limits.</p>
-    <form id="claudeForm" class="grid2">
-      <label>Model<select class="inp" name="model">${[...new Set([...models, c.model])].map((m) => `<option value="${esc(m)}" ${m === c.model ? "selected" : ""}>${esc(m)}${m === "sonnet" ? " (recommended)" : ""}</option>`).join("")}</select>
-        ${c.modelFromEnv ? `<small>CLAUDE_MODEL is set on the server, so it wins.</small>` : ""}</label>
+    <header class="cardhead"><h2>Triage</h2></header>
+    <p class="muted cardintro">${c.demo ? "In the demo a stand-in answers instead of an agent, so nothing is sent anywhere and nothing is used. The real desk runs the agent you pick here, on this computer." : `Triage runs <span class="mono">${esc(a.command || "(no command set)")}</span> (${esc(a.label)}) on this computer, ${AGENT_NOTE[id]}`}</p>
+    <form id="triageForm" class="grid2">
+      <label>Agent<select class="inp" name="agent" ${c.demo ? "disabled" : ""}>${c.agents.map((x) => `<option value="${esc(x.id)}" ${x.id === id ? "selected" : ""} ${x.available ? "" : "disabled"}>${esc(x.label)}${x.available ? "" : " (set agentCommand in config.json)"}</option>`).join("")}</select></label>
+      <label>Model<input class="inp" name="model" list="modelList" autocomplete="off" value="${esc(model)}" placeholder="${esc(a.defaultModel || a.recommended || "the CLI's default")}">
+        <datalist id="modelList">${a.models.map((m) => `<option value="${esc(m)}">${m === a.recommended ? "recommended" : ""}</option>`).join("")}</datalist>
+        <small>${id === "claude" && c.modelFromEnv ? "CLAUDE_MODEL is set on the server, so it wins." : `Empty: ${a.defaultModel ? `${esc(a.defaultModel)}, from config.json` : a.recommended ? esc(a.recommended) : "whatever the CLI uses by default"}.`}</small></label>
       <label>Messages per call<input class="inp" type="number" name="batchSize" min="1" max="100" value="${esc(c.batchSize)}"><small>Smaller is quicker per call, but makes more calls.</small></label>
-      <label class="wide">Claude config folder<input class="inp mono" name="configDir" value="${esc(c.configDir)}" autocomplete="off" placeholder="empty: whatever the CLI is signed in to">
-        <small>To triage with another account than the CLI's usual one: a folder signed in to it (see the README, "Two Claude accounts").</small></label>
+      ${a.configDir ? `<label class="wide">${id === "codex" ? "Codex home folder" : "Claude config folder"}<input class="inp mono" name="configDir" value="${esc(c.configDirs[id] ?? "")}" autocomplete="off" placeholder="empty: whatever the CLI is signed in to">
+        <small>To triage with another account than the CLI's usual one: a folder signed in to it (see the README, "Two accounts").</small></label>` : ""}
       <label class="wide"><span>Triage instructions <span class="muted">${c.prompt ? "(your own)" : "(the default)"}</span></span><textarea class="inp mono prompt" name="prompt" rows="16" maxlength="20000" spellcheck="false"></textarea>
-        <small>What Claude is told to do with each batch of messages. <span class="mono">{project}</span> becomes the project's name and <span class="mono">{tags}</span> its tags. Each project's name, description, your usernames and its notes for Claude are added around it, and the shape of the answer (bug, change or feature; the statuses) stays fixed, so a change here can't break the desk. New syncs use it; filed tickets stay as they are.</small></label>
-      <div class="row2 wide"><button class="btn primary">Save</button><button type="button" class="btn" data-s="checkLogin">Check login</button><button type="button" class="linkbtn" data-s="resetPrompt">Default instructions</button><span id="loginOut" class="small" role="status"></span></div>
+        <small>What the agent is told to do with each batch of messages, whichever agent it is. <span class="mono">{project}</span> becomes the project's name and <span class="mono">{tags}</span> its tags. Each project's name, description, your usernames and its notes for the agent are added around it, and the shape of the answer (bug, change or feature; the statuses) stays fixed, so a change here can't break the desk. New syncs use it; filed tickets stay as they are.</small></label>
+      <div class="row2 wide"><button class="btn primary">Save</button>${a.id === "claude" || a.id === "codex" ? `<button type="button" class="btn" data-s="checkLogin">Check login</button>` : ""}<button type="button" class="linkbtn" data-s="resetPrompt">Default instructions</button><span id="loginOut" class="small" role="status"></span></div>
+    </form>
+  </article>`;
+}
+
+function handoffCard() {
+  const h = S.handoff;
+  const radio = (v, text) => `<label class="check"><input type="radio" name="target" value="${v}" ${h.target === v ? "checked" : ""}> <span>${text}</span></label>`;
+  return `<article class="card">
+    <header class="cardhead"><h2>Coding agent</h2></header>
+    <p class="muted cardintro">Where a ticket goes when you hand it off. Any brief can also be copied or downloaded as Markdown, for any agent.</p>
+    <form id="handoffForm" class="grid2">
+      <fieldset class="radios wide"><legend>Hand tickets to</legend>
+        ${radio("claude", "<b>Claude Code</b>: <b>Open</b> starts a session in the Claude desktop app, in the project's local checkout.")}
+        ${radio("cursor", "<b>Cursor</b>: <b>Open</b> puts the brief in Cursor's chat. Open the project's folder in Cursor first.")}
+        ${radio("other", "<b>Another agent</b> (Codex, GitHub Copilot, Gemini CLI, Aider…): copy or download the brief and paste it in.")}
+      </fieldset>
+      <label>Its name<input class="inp" name="name" maxlength="40" autocomplete="off" value="${esc(h.own)}" placeholder="e.g. Codex"><small>For another agent: shown on the buttons, as in "Copy for Codex".</small></label>
+      <div class="row2 wide"><button class="btn primary">Save</button></div>
     </form>
   </article>`;
 }
@@ -202,7 +234,7 @@ function deskCard() {
     <header class="cardhead"><h2>This desk</h2></header>
     <dl class="kv">
       ${row("Data folder", s.dataDir)}
-      ${row("Projects and Claude", s.settingsFile)}
+      ${row("Projects, triage and hand-off", s.settingsFile)}
       ${row("Server settings", s.configFile)}
       ${row("Listening on", `${s.host}:${s.port}${s.access.localOnly ? " (this computer only)" : " (the network)"}`)}
     </dl>
@@ -227,6 +259,9 @@ function fillDraft() {
 function showErr(msg) { const e = $("#formErr"); if (e) { e.textContent = msg; e.hidden = !msg; if (msg) e.scrollIntoView({ block: "nearest" }); } }
 
 /* ---------- events ---------- */
+document.addEventListener("change", (e) => {
+  if (e.target.name === "agent" && e.target.closest("#triageForm")) { agentPick = e.target.value; renderSettings(); }
+});
 document.addEventListener("input", (e) => {
   if (!draft || !e.target.closest("#projForm")) return;
   const t = e.target;
@@ -291,16 +326,15 @@ document.addEventListener("click", async (e) => {
         if (!confirm(`Delete ${draft.name}? It has no tickets or messages yet.`)) break;
         S = await api(`/api/projects/${encodeURIComponent(draft.id)}`, { method: "DELETE" });
         draft = null; await load(); renderSettings(); toast("Project deleted"); break;
-      case "resetPrompt": $("#claudeForm").elements.prompt.value = S.claude.defaultPrompt; toast("Default instructions put back. Save to use them."); break;
+      case "resetPrompt": $("#triageForm").elements.prompt.value = S.triage.defaultPrompt; toast("Default instructions put back. Save to use them."); break;
       case "logout":
         await api("/api/logout", { method: "POST" });
         location.href = "/login"; break;
       case "checkLogin": {
-        const out = $("#loginOut"); out.textContent = "Asking the Claude CLI…"; out.className = "small muted";
-        const r = await api("/api/claude/status");
-        out.className = `small ${r.ok ? "ok" : "bad"}`;
-        out.textContent = r.ok ? `Signed in as ${r.email || "?"}${r.org ? ` (${r.org})` : ""}${r.configDir ? ` from ${r.configDir}` : ""}.`
-          : r.error || (r.configDir ? `Not signed in for ${r.configDir}. Run claude with CLAUDE_CONFIG_DIR set to it and type /login.` : "Not signed in. Run claude and type /login.");
+        const out = $("#loginOut"); out.textContent = "Asking the agent's CLI…"; out.className = "small muted";
+        const r = await api("/api/agent/status");
+        out.className = `small ${r.ok ? "ok" : r.ok === null ? "muted" : "bad"}`;
+        out.textContent = r.ok ? `Signed in${r.who ? ` as ${r.who}` : ""}${r.configDir ? ` from ${r.configDir}` : ""}.` : r.error || `Not signed in. ${r.signIn || ""}`;
         break;
       }
     }
@@ -320,13 +354,23 @@ document.addEventListener("submit", async (e) => {
       toast(`Saved ${name}.`);
     } catch (err) { showErr(err.message); }
   }
-  if (e.target.id === "claudeForm") {
+  if (e.target.id === "triageForm") {
     e.preventDefault();
     const f = e.target.elements;
     try {
-      S = await api("/api/settings/claude", { method: "PUT", body: JSON.stringify({ model: f.model.value, batchSize: f.batchSize.value, configDir: f.configDir.value, prompt: f.prompt.value }) });
-      f.prompt.value = S.claude.prompt || S.claude.defaultPrompt;
-      toast("Claude settings saved."); renderSettings();
+      const body = { agent: f.agent.value, model: f.model.value, batchSize: f.batchSize.value, prompt: f.prompt.value, ...(f.configDir ? { configDir: f.configDir.value } : {}) };
+      S = await api("/api/settings/triage", { method: "PUT", body: JSON.stringify(body) });
+      agentPick = null;
+      f.prompt.value = S.triage.prompt || S.triage.defaultPrompt;
+      toast("Triage settings saved."); renderSettings(); load();
+    } catch (err) { toast(err.message); }
+  }
+  if (e.target.id === "handoffForm") {
+    e.preventDefault();
+    const f = e.target.elements;
+    try {
+      S = await api("/api/settings/handoff", { method: "PUT", body: JSON.stringify({ target: f.target.value, name: f.name.value }) });
+      toast(`Tickets now go to ${S.handoff.name}.`); renderSettings(); load();
     } catch (err) { toast(err.message); }
   }
 });

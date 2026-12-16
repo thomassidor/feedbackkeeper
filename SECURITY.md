@@ -19,7 +19,9 @@ It assumes:
   speaks plain HTTP: anywhere but a home network, put it behind a reverse proxy with HTTPS, or
   reach it over a VPN. Don't expose it to the internet.
 - **Everyone who can open it can do everything**: read and edit tickets, change projects and
-  sources, and run a sync, which runs the Claude CLI on the desk's computer with your login.
+  sources, and run a sync, which runs the triage agent's CLI (Claude Code, Codex, Gemini CLI or your own
+  command) on the desk's computer with your login. Which agent runs can be picked in the browser;
+  the commands themselves can only be set in `config.json`.
 
 ## How it protects itself
 
@@ -37,9 +39,10 @@ It assumes:
 
 - **Your sources**: it reads public forum and issue APIs, with the GitHub or GitLab token you set
   (read access is enough). Tokens live in `config.json` or the environment, never in `data/`.
-- **Claude**: triage sends the new messages and a summary of the project's tickets to Claude
-  through the Claude CLI, with its tools turned off, as the account the CLI is signed in to.
-  Images aren't sent.
+- **The triage agent**: triage sends the new messages and a summary of the project's tickets to
+  the agent you picked, through its CLI, as the account the CLI is signed in to: Claude Code with
+  its tools turned off, Codex in a read-only sandbox, Gemini CLI in plan mode, or your own command
+  (which gets what it's given; what it does with it is up to it). Images aren't sent.
 - **Nothing else.** No analytics, no update checks.
 
 `data/` holds what people wrote, as fetched (public posts and issues, and anything pasted in), and

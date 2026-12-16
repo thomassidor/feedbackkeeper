@@ -10,7 +10,7 @@ dependencies.
 
 ```sh
 npm run demo     # the desk on made-up data, at http://localhost:4330
-npm test         # every test, offline: fake forum, GitHub, GitLab and Claude
+npm test         # every test, offline: fake sources, and fake Claude, Codex and Gemini CLIs
 npm start        # the real desk, on your own data/ (http://localhost:4321)
 ```
 
