@@ -8,7 +8,7 @@
   "forgejo": { "token": "" },
   "discord": { "token": "" },
   "googlePlay": { "serviceAccountFile": "" },
-  "triage": { "agent": "claude", "batchSize": 25, "timeoutSeconds": 600 },
+  "triage": { "agent": "auto", "batchSize": 25, "timeoutSeconds": 600 },
   "claude": { "command": "claude", "model": "sonnet", "configDir": "" },
   "codex": { "command": "codex", "model": "", "configDir": "" },
   "gemini": { "command": "gemini", "model": "" },

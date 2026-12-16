@@ -6,6 +6,20 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Automatic sync.** Settings → Automatic sync has the desk sync on its own while it runs, every 15
+  minutes to once a day, counted from the last sync; one that was due while the desk was off runs a
+  minute after it starts. An open desk picks up the new tickets by itself.
+- **Webhooks.** After a sync, up to five webhooks hear about new tickets, new messages on tickets,
+  status suggestions and failed syncs, as Slack (also Mattermost and Google Chat), Discord, ntfy or
+  JSON (signed with HMAC-SHA256 when it has a secret). A failure is told once while it lasts.
+  **Send a test** shows how it looks. With the desk's address set, messages link to the ticket
+  (`#t=<id>`, which the desk now opens).
+- **No agent is the default.** Until one is picked, triage uses the first CLI found (Claude Code,
+  Codex, Gemini CLI; `triage.agent: "auto"`), and hand-offs follow it. The docs, the website and the
+  demo no longer assume Claude Code.
+- **Docker**: the image has the Claude Code, Codex and Gemini CLIs (`AGENT_CLIS` picks), and their
+  logins live in one `agents` volume (the home folder) instead of `claude`: sign in once more.
+
 - **Other agents than Claude.** Triage can run through Claude Code, the OpenAI Codex CLI (read-only,
   held to a strict version of the schema), Gemini CLI (plan mode; the answer is checked and sent back
   once when it doesn't fit) or a command of your own (prompt on stdin, JSON on stdout), picked on the

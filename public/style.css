@@ -265,6 +265,13 @@ textarea.inp{resize:vertical;line-height:1.45}
 .srcfields > label:not(.check){flex:1 1 200px}
 fieldset.radios{border:0;padding:0;margin:0;display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center}
 fieldset.radios legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0;margin-bottom:4px;float:left;width:100%}
+fieldset.hooks,fieldset.checks{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:0}
+fieldset.checks{flex-direction:row;flex-wrap:wrap;gap:6px 16px}
+fieldset.hooks legend,fieldset.checks legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0;margin-bottom:4px;float:left;width:100%}
+.hook{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:8px;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
+.hook .hookbtns{grid-column:1 / -1;display:flex;gap:10px;align-items:center}
+.hook input[data-h="secret"]{grid-column:1 / -1}
+@media (max-width:560px){ .hook{grid-template-columns:minmax(0,1fr)} }
 .formerr{margin:0;color:var(--bug);background:var(--bug-soft);border-radius:6px;padding:8px 12px;font-size:13px}
 .btn.danger{color:var(--bug);border-color:var(--bug)}
 .tokens{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npm run demo
 // The real desk on made-up data (demo/seed.js): three apps, their feedback triaged into tickets, a couple of
-// releases. Sync plays back a few new messages; pasted feedback gets a ticket too. Claude isn't asked (a
+// releases. Sync plays back a few new messages; pasted feedback gets a ticket too. No agent is asked (a
 // stand-in answers, demo/claude.js), nothing goes to the network, and everything lives in a temporary folder
 // that's deleted when the demo stops. PORT changes the port (4330); the screenshots in docs/ come from here.
 import fs from "node:fs";
@@ -15,7 +15,7 @@ const port = Number(process.env.PORT) || 4330;
 const responder = path.join(ROOT, "demo", process.platform === "win32" ? "claude.cmd" : "claude.js");
 if (process.platform !== "win32") fs.chmodSync(responder, 0o755);
 
-// Only this computer, no password, the stand-in Claude: whatever config.json and the environment say.
+// Only this computer, no password, the stand-in agent: whatever config.json and the environment say.
 const cfg = path.join(dir, "config.json");
 fs.writeFileSync(cfg, JSON.stringify({ host: "127.0.0.1", port, claude: { command: responder, model: "sonnet", batchSize: 25, timeoutSeconds: 60 } }));
 for (const k of Object.keys(process.env)) if (/^(FEEDBACK(DESK|KEEPER)_|HOST$|CLAUDE_(CMD|MODEL)$|GITHUB_TOKEN$|GITLAB_TOKEN$)/.test(k)) delete process.env[k];
@@ -164,4 +164,4 @@ demo.fetch = async (log) => {
 };
 
 await import("../server.js");
-console.log(`\nDemo: made-up projects and feedback. Open http://localhost:${port}. Sync plays back new messages; nothing reaches the network or Claude, and everything is deleted when you stop the demo (Ctrl+C).`);
+console.log(`\nDemo: made-up projects and feedback. Open http://localhost:${port}. Sync plays back new messages; nothing reaches the network or an agent, and everything is deleted when you stop the demo (Ctrl+C).`);
