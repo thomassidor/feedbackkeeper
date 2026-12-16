@@ -13,7 +13,8 @@ services:
       #   docker compose run --rm feedbackkeeper npm run password
       # then remove this line and put FEEDBACKKEEPER_PASSWORD_HASH=scrypt:… in .env.
       FEEDBACKKEEPER_NO_PASSWORD: "1"
-    # Optional settings, in a .env file next to this one: GITHUB_TOKEN, GITLAB_TOKEN,
+    # Optional settings, in a .env file next to this one: GITHUB_TOKEN, GITLAB_TOKEN, FORGEJO_TOKEN, DISCORD_TOKEN,
+    # GOOGLE_PLAY_SERVICE_ACCOUNT (a path inside the container: mount the key file),
     # CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`), FEEDBACKKEEPER_PASSWORD_HASH.
     env_file:
       - path: .env

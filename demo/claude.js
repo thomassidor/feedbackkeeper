@@ -18,7 +18,10 @@ const messages = JSON.parse(section.slice(section.indexOf("["), section.lastInde
 // A message is recognised by its author and the start of its text (keys depend on settings, these don't).
 const seed = [...HISTORY, ...INCOMING.flat()];
 const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 60);
-const find = (m) => seed.find((e) => e.author === m.author && norm(m.text).startsWith(norm(e.text).slice(0, 40)));
+// (A review's text starts with its rating, so the seed's text is looked for anywhere in it.)
+const find = (m) => seed.find((e) => e.author === m.author && String(m.text).replace(/\s+/g, " ").includes(norm(e.text).slice(0, 40)));
+// The tickets the desk sent, to join a message to one by its title (a review isn't a reply to anything).
+const existing = (() => { try { return JSON.parse(prompt.split("# Existing tickets")[1].split("# New messages")[0]); } catch { return []; } })();
 
 // Pasted feedback: a guess from its words, good enough to show what a ticket looks like.
 function guess(m) {
@@ -47,14 +50,15 @@ for (const m of messages) {
   }
   // A follow-up: to a ticket that exists already, or to one filed earlier in this same batch.
   const extra = { ...(t.status ? { status: t.status } : {}), ...(t.threadStatus ? { threadStatus: t.threadStatus } : {}) };
-  if (m.replyToTicket) {
-    const u = updateFor.get(m.replyToTicket) || { id: m.replyToTicket, posts: [] };
+  const target = m.replyToTicket || (t.joins && existing.find((x) => x.title === t.joins)?.id);
+  if (target) {
+    const u = updateFor.get(target) || { id: target, posts: [] };
     u.posts.push({ key: m.key, gist: t.gist });
     Object.assign(u, extra, t.statusReason ? { statusReason: t.statusReason } : {});
     if (!updateFor.has(u.id)) { updateFor.set(u.id, u); out.updates.push(u); }
     continue;
   }
-  const parent = createdFor.get(m.replyTo);
+  const parent = createdFor.get(m.replyTo) || (t.joins && out.creates.find((c) => c.title === t.joins));
   if (parent) { parent.posts.push({ key: m.key, gist: t.gist }); Object.assign(parent, extra); createdFor.set(m.key, parent); continue; }
   out.skipped.push({ key: m.key, reason: "Demo: no ticket to add this to." });
 }

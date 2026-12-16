@@ -36,6 +36,7 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { clean
 const { projectById } = await import("../lib/settings.js");
 const { store } = await import("../lib/store.js");
 const { context } = await import("../lib/sources/index.js");
+const { stars } = await import("../lib/sources/appstore.js");
 const { startSync, job } = await import("../lib/sync.js");
 const { demo } = await import("../lib/demo.js");
 
@@ -65,6 +66,29 @@ function toMessage(e, when) {
     return { ...common, kind, key: ctx.key(`${e.topic}-${e.n}`), n: e.n, sub: 0, topic: e.topic, title: e.title || HISTORY.find((h) => h.topic === e.topic && h.n === 1)?.title,
       url: `${base}/t/${e.topic}/${e.n}`, rawUrl: `${base}/raw/${e.topic}/${e.n}`, replyTo: e.replyTo || null, replyToKey: parent ? ctx.key(`${e.topic}-${parent}`) : null };
   }
+  // Store reviews, in the shape lib/sources/appstore.js and googleplay.js give them.
+  if (source.type === "appstore" || source.type === "googleplay") {
+    const apple = source.type === "appstore", cc = e.country || "us";
+    const where = apple ? ` · ${cc.toUpperCase()} App Store` : e.device ? ` · ${e.device}` : "";
+    return { ...common, kind, key: ctx.key(e.id), n: 0, sub: 0, rawUrl: "", replyTo: null, replyToKey: null, rating: e.rating, version: e.version,
+      url: apple ? `https://apps.example.com/${cc}/app/tidewatch/id${source.appId}` : `https://play.example.com/store/apps/details?id=${source.packageName}`,
+      title: e.title, text: `Rating: ${e.rating} of 5 stars · version ${e.version}${where}\n\n${e.title ? `${e.title}\n\n` : ""}${e.text}`,
+      ref: `${stars(e.rating)} · v${e.version}${apple ? ` · ${cc.toUpperCase()}` : ""}`, origin: `${apple ? "App Store" : "Google Play"} review (${e.rating}★)` };
+  }
+  if (source.type === "github-discussions") {
+    const web = `${base}/${source.repo}/discussions/${e.n}`;
+    const first = [...HISTORY, ...INCOMING.flat()].find((h) => h.p === e.p && h.s === e.s && h.n === e.n && !h.sub);
+    const fields = { ...common, kind, n: e.n, title: first?.title || e.title, state: "open", rawUrl: "", discussion: true, origin: `GitHub discussion #${e.n}` };
+    if (!e.sub) return { ...fields, key: ctx.key(e.n), sub: 0, labels: ["Ideas"], url: web, replyTo: null, replyToKey: null, ref: `GH discussion #${e.n}` };
+    return { ...fields, key: ctx.key(`${e.n}:${e.cid}`), sub: e.sub, commentId: e.cid, url: `${web}#discussioncomment-${e.cid}`,
+      replyTo: e.n, replyToKey: ctx.key(e.n), ref: `GH discussion #${e.n} · comment` };
+  }
+  if (source.type === "discord") {
+    const start = [...HISTORY, ...INCOMING.flat()].find((h) => h.p === e.p && h.s === e.s && h.thread === e.thread);
+    const thread = `https://discord.example.com/channels/${source.guild}/${start.id}`;
+    return { ...common, kind, key: ctx.key(e.id), n: 0, sub: 0, rawUrl: "", url: `${thread}/${e.id}`, title: e.thread, thread: e.thread,
+      replyTo: null, replyToKey: e.id !== start.id ? ctx.key(e.replyTo || start.id) : null, ref: e.thread, origin: `Discord: ${e.thread}`, originUrl: thread };
+  }
   // GitHub and GitLab: an issue, or a comment on one.
   const web = kind === "github" ? `${base}/${source.repo}/issues/${e.n}` : `${base}/${source.project}/-/issues/${e.n}`;
   const issue = [...HISTORY, ...INCOMING.flat()].find((h) => h.p === e.p && h.s === e.s && h.n === e.n && !h.sub);
@@ -82,6 +106,9 @@ function touchSources(at) {
       st.lastSyncedAt = st.lastImportedAt = new Date(at).toISOString();
       if (source.type === "discourse-topic") Object.assign(st, { title: `${project.name}: tides and surf forecasts for your beach`, url: `${source.base}/t/${source.topicId}` });
       if (source.type === "discourse-category") Object.assign(st, { title: `${project.name} category`, url: `${source.base}/c/${project.id}/${source.category}` });
+      if (source.type === "appstore") Object.assign(st, { title: project.name, url: `https://apps.example.com/us/app/${project.id}/id${source.appId}` });
+      if (source.type === "googleplay") Object.assign(st, { title: project.name, url: `https://play.example.com/store/apps/details?id=${source.packageName}` });
+      if (source.type === "discord") Object.assign(st, { title: "#feedback", url: `https://discord.example.com/channels/${source.guild}/${source.channel}` });
     }
   }
 }

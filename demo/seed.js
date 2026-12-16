@@ -5,6 +5,7 @@
 // A message's `t` says what the demo's stand-in for Claude does with it:
 //   { create: {...ticket} , gist }   files it as a new ticket
 //   { follow: true, gist, status?, statusReason?, threadStatus? }   adds it to the ticket it replies to
+//   { joins: "a ticket's title", gist }   adds it to that ticket (a store review replies to nothing)
 //   { skip: "reason" }   leaves it out (thanks, chatter)
 // `after` on a create sets what triage doesn't: a release, your notes, the queue, a status you've fixed.
 
@@ -18,6 +19,8 @@ export const PROJECTS = [
     sources: [
       { id: "forum", type: "discourse-topic", base: "https://forum.example.com", topicId: 4182, developer: "mira" },
       { id: "github", type: "github", repo: "mira-builds/tidewatch", apiBase: "https://api.github.example.com", webBase: "https://github.example.com", developer: "mira-builds" },
+      { id: "appstore", type: "appstore", appId: "6400000001", countries: ["us", "gb"], apiBase: "https://itunes.example.com" },
+      { id: "play", type: "googleplay", packageName: "com.example.tidewatch", apiBase: "https://play-api.example.com", developer: "Mira" },
     ],
   },
   {
@@ -29,6 +32,7 @@ export const PROJECTS = [
     sources: [
       { id: "gitlab", type: "gitlab", base: "https://gitlab.example.com", project: "mira/pocketplan", developer: "mira" },
       { id: "github", type: "github", repo: "mira-builds/pocketplan", apiBase: "https://api.github.example.com", webBase: "https://github.example.com", developer: "mira-builds" },
+      { id: "discussions", type: "github-discussions", repo: "mira-builds/pocketplan", apiBase: "https://api.github.example.com", webBase: "https://github.example.com", developer: "mira-builds" },
     ],
   },
   {
@@ -39,6 +43,7 @@ export const PROJECTS = [
     tagLabel: "areas",
     sources: [
       { id: "forum", type: "discourse-category", base: "https://forum.example.com", category: 31, developer: "mira" },
+      { id: "discord", type: "discord", guild: "100000000000000001", channel: "100000000000000002", apiBase: "https://discord-api.example.com", developer: "mira" },
     ],
   },
 ];
@@ -242,6 +247,40 @@ export const HISTORY = [
       threadStatus: "Sent by email.", task: "Sort authors by a sort name (surname first), taken from the book data when present, else the last word of the name.",
       criteria: ["Virginia Woolf sorts under W"],
     } } },
+
+  // ---------- Store reviews, GitHub Discussions and Discord ----------
+  { p: "tidewatch", s: "appstore", id: "5001", author: "SaltyMorning", d: 20, rating: 2, version: "2.3.0", country: "us", title: "Can't read the chart at night",
+    text: "Great app, but in dark mode the tide chart's labels are white on light blue and I can't read them.",
+    t: { gist: "Tide chart labels are unreadable in dark mode (2★ review).", create: {
+      type: "bug", area: "Tide chart", tags: ["Tide chart"], title: "Tide chart labels are unreadable in dark mode", status: "open",
+      summary: "In dark mode the tide chart's labels are white on a light blue fill, so they can't be read.",
+      threadStatus: "From a 2-star App Store review (2.3.0).", task: "Give the tide chart's labels and fill dark-mode colours with enough contrast, from the theme rather than fixed values.",
+      criteria: ["Chart labels meet 4.5:1 contrast in dark mode", "Light mode is unchanged"],
+    } } },
+  { p: "tidewatch", s: "play", id: "gp-5101", author: "Jonas R.", d: 7, rating: 3, version: "2.3.0", device: "Pixel 8, Android API 35",
+    text: "The map turns white when I turn my phone sideways. Otherwise great.",
+    t: { joins: "Map goes blank after rotating the phone on Android 15", gist: "Same blank map after rotating, on a Pixel 8 (3★ Play review)." } },
+  { p: "pocketplan", s: "discussions", n: 12, author: "batchcook", d: 25, title: "Plan leftovers into the next day",
+    text: "Plan leftovers into the next day\n\nWhen I cook four portions on Monday, I'd like Pocketplan to put the leftovers into Tuesday's lunch by itself.",
+    t: { gist: "Wants leftovers from a big batch planned into the next day's meals.", create: {
+      type: "feature", area: "Week plan", tags: ["Week plan"], title: "Plan leftovers into later meals", status: "open",
+      summary: "When a recipe makes more portions than a meal needs, put the rest into a later meal in the week plan.",
+      threadStatus: "Suggested in GitHub Discussions (Ideas).", task: "", criteria: [],
+    } } },
+  { p: "pocketplan", s: "discussions", n: 12, sub: 1, cid: 1201, author: "mira-builds", d: 24,
+    text: "Nice idea! Should it ask you first, or just fill the next free meal?",
+    t: { follow: true, gist: "Asks whether it should ask first or fill the next free meal.", status: "needs_info", threadStatus: "The developer likes it and asked whether it should ask first." } },
+  { p: "shelfie", s: "discord", id: "100000000000000101", thread: "Scanner on old phones", author: "bookworm_ana", d: 12,
+    text: "The barcode scanner takes forever to focus on my old Pixel 4a. Anyone else?",
+    t: { gist: "The scanner is slow to focus on a Pixel 4a.", create: {
+      type: "bug", area: "Scanner", tags: ["Scanner"], title: "Barcode scanner is slow to focus on older phones", status: "open",
+      summary: "On older phones (a Pixel 4a) the scanner takes a long time to focus on a barcode.",
+      threadStatus: "Reported in the Discord #feedback forum.", task: "Turn on continuous autofocus with a close focus distance for the scanner, and fall back to tap-to-focus.",
+      criteria: ["A barcode scans within 2 seconds on a Pixel 4a"],
+    } } },
+  { p: "shelfie", s: "discord", id: "100000000000000102", thread: "Scanner on old phones", author: "mira", d: 12, replyTo: "100000000000000101",
+    text: "Thanks! Which Android version is it on?",
+    t: { follow: true, gist: "Asks which Android version.", status: "needs_info", threadStatus: "The developer asked which Android version." } },
 ];
 
 // What Sync finds, one group per press: a new bug, a +1, and a reporter confirming a fix (which becomes a
@@ -267,6 +306,8 @@ export const INCOMING = [
     { p: "tidewatch", s: "github", n: 44, sub: 3, cid: 9302, author: "pixelpaddle", d: 0,
       text: "Works in the beta! Rotated it twenty times.",
       t: { follow: true, gist: "The beta fixes it.", status: "done", statusReason: "The reporter confirms the 2.3.1 beta fixes the blank map." } },
+    { p: "tidewatch", s: "appstore", id: "5002", author: "tidepooler", d: 0, rating: 5, version: "2.3.0", country: "gb", title: "Perfect for surfers",
+      text: "Does exactly what I need every morning before a paddle.", t: { skip: "Praise; nothing to do." } },
     { p: "pocketplan", s: "gitlab", n: 17, author: "fit_fran", d: 0, title: "Nutrition per serving",
       text: "Nutrition per serving\n\nCould recipes show calories and protein per serving?",
       t: { gist: "Wants calories and protein per serving.", create: {

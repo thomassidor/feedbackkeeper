@@ -9,7 +9,10 @@ let checking = false;
 const slug = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 // Initials of the name ("Light Keeper" → "lk"), or its first two letters.
 const initials = (s) => { const w = slug(s).split("-").filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join("") : (w[0] || "").slice(0, 2)).slice(0, 8); };
-const KIND_ID = { discourse: "forum", github: "github", gitlab: "gitlab" };
+// A new source's id, from its type or kind: "forum", "github", "discussions", "play"…
+const KIND_ID = { discourse: "forum", "github-discussions": "discussions", googleplay: "play" };
+// Review sources: no username of yours to give.
+const REVIEWS = ["appstore", "googleplay"];
 
 async function loadSettings() { S = await api("/api/settings"); }
 
@@ -25,11 +28,11 @@ function editDraft(id) {
 }
 // The id for a source being added: its old id if it was here before (so its messages aren't read again),
 // else a free one (forum, forum-2, …) that no older messages of this project use.
-function freeSourceId(kind, fingerprint) {
+function freeSourceId(kind, fingerprint, type) {
   const inDraft = new Set(draft.sources.map((s) => s.id));
   const back = Object.entries(draft.readFrom || {}).find(([id, fp]) => fp === fingerprint && !inDraft.has(id));
   if (back) return back[0];
-  const base = KIND_ID[kind] || kind;
+  const base = KIND_ID[type] || KIND_ID[kind] || kind;
   const taken = new Set([...inDraft, ...(draft.usedSourceIds || []), ...Object.keys(draft.readFrom || {})]);
   for (let i = 1; ; i++) { const id = i === 1 ? base : `${base}-${i}`; if (!taken.has(id)) return id; }
 }
@@ -79,9 +82,11 @@ function sourceRow(s, i) {
       <button type="button" class="linkbtn rm" data-rm="${i}">Remove</button>
     </div>
     <div class="srcfields">
-      <label>Your username there<input class="inp" data-i="${i}" data-f="developer" autocomplete="off" placeholder="so your replies count as the developer's"></label>
-      ${s.kind === "github" || s.kind === "gitlab" ? `<label>Only issues labelled<input class="inp" data-i="${i}" data-f="labels" placeholder="any label (comma-separated)"></label>` : ""}
-      ${s.kind === "github" ? `<label class="check"><input type="checkbox" data-i="${i}" data-f="pullRequests"> Pull requests too</label>` : ""}
+      ${REVIEWS.includes(s.kind) ? "" : `<label>Your username there<input class="inp" data-i="${i}" data-f="developer" autocomplete="off" placeholder="so your replies count as the developer's"></label>`}
+      ${["github", "gitlab", "forgejo"].includes(s.type) ? `<label>Only issues labelled<input class="inp" data-i="${i}" data-f="labels" placeholder="any label (comma-separated)"></label>` : ""}
+      ${s.type === "github" ? `<label class="check"><input type="checkbox" data-i="${i}" data-f="pullRequests"> Pull requests too</label>` : ""}
+      ${s.type === "github-discussions" ? `<label>Only categories<input class="inp" data-i="${i}" data-f="categories" placeholder="any category (comma-separated, e.g. Ideas, Q&amp;A)"></label>` : ""}
+      ${s.type === "appstore" ? `<label>Countries' stores<input class="inp" data-i="${i}" data-f="countries" placeholder="us (comma-separated codes, e.g. us, gb, de)"></label>` : ""}
       <label class="check"><input type="checkbox" data-i="${i}" data-f="enabled"> Read this source</label>
     </div>
   </li>`;
@@ -116,9 +121,9 @@ function projectEditor() {
       ${d.sources.length ? `<ul class="srclist">${d.sources.map(sourceRow).join("")}</ul>` : `<p class="muted small">No sources yet. Without one, the project only gets feedback you paste with <b>Add feedback</b>.</p>`}
       <div class="addsrc">
         <label class="wide">Add a source
-          <div class="row2"><input class="inp grow" id="srcUrl" autocomplete="off" placeholder="Paste a link to a forum topic, category or tag, a GitHub repo or a GitLab project">
+          <div class="row2"><input class="inp grow" id="srcUrl" autocomplete="off" placeholder="Paste a link: a forum, a repo or its discussions, an app in a store, a Discord channel">
           <button type="button" class="btn" data-s="checkSrc" ${checking ? "disabled" : ""}>${checking ? "Checking…" : "Check"}</button></div>
-          <small>For example <span class="mono">forum.example.com/t/my-app/123</span>, <span class="mono">…/c/feedback/12</span>, <span class="mono">…/tag/my-app</span>, <span class="mono">github.com/you/my-app</span> or <span class="mono">gitlab.com/you/my-app</span>.</small>
+          <small>For example a Discourse topic, category or tag (<span class="mono">forum.example.com/t/my-app/123</span>, <span class="mono">…/c/feedback/12</span>, <span class="mono">…/tag/my-app</span>), a repo on GitHub, GitLab, Codeberg, Forgejo or Gitea (<span class="mono">github.com/you/my-app</span>, <span class="mono">…/discussions</span> for GitHub Discussions), an app on the App Store or Google Play (<span class="mono">apps.apple.com/us/app/my-app/id123456789</span>, <span class="mono">play.google.com/store/apps/details?id=com.you.myapp</span>) or a Discord channel (<span class="mono">discord.com/channels/…/…</span>).</small>
         </label>
         ${found ? foundCard() : ""}
       </div>
@@ -138,7 +143,7 @@ function foundCard() {
   return `<div class="found">
     <div><span class="srcbadge">${SRC_LABEL[f.kind]}</span> <a href="${esc(f.url)}" target="_blank" rel="noopener"><b>${esc(f.name)}</b></a> <span class="muted small">${esc(f.label)} · ${esc(f.info || "")}</span></div>
     <div class="srcfields">
-      <label>Your username there<input class="inp" id="foundDev" autocomplete="off" value="${esc(f.developer || "")}" placeholder="optional"></label>
+      ${REVIEWS.includes(f.kind) ? `<input type="hidden" id="foundDev" value="">` : `<label>Your username there<input class="inp" id="foundDev" autocomplete="off" value="${esc(f.developer || "")}" placeholder="optional"></label>`}
       <fieldset class="radios"><legend>Triage</legend>
         <label class="check"><input type="radio" name="foundFrom" value="all" checked> Everything already there</label>
         <label class="check"><input type="radio" name="foundFrom" value="today"> Only what's new from today</label>
@@ -175,8 +180,11 @@ function tokenCard() {
     <ul class="tokens">
       ${row(t.github, "GitHub", "Token set: 5,000 requests an hour, private repos too.", "No token: 60 requests an hour, public repos only.")}
       ${row(t.gitlab, "GitLab", "Token set: issues with their comments, private projects too.", "No token: public projects only, and gitlab.com shows issues without their comments.")}
+      ${row(t.forgejo, "Codeberg, Forgejo, Gitea", "Token set: private repos too.", "No token: public repos only.")}
+      ${row(t.discord, "Discord", "Bot token set.", "No bot token: Discord channels can't be read.")}
+      ${row(t.googlePlay, "Google Play", "Service account set.", "No service account: Google Play reviews can't be read.")}
     </ul>
-    <p class="muted small">Tokens aren't set here, so they never end up in <span class="mono">data/</span> or a backup of it. Put them in <span class="mono">config.json</span> (<span class="mono">github.token</span>, <span class="mono">gitlab.token</span>) or the environment (<span class="mono">GITHUB_TOKEN</span>, <span class="mono">GITLAB_TOKEN</span>), then restart the desk. A token only needs read access.</p>
+    <p class="muted small">Tokens aren't set here, so they never end up in <span class="mono">data/</span> or a backup of it. Put them in <span class="mono">config.json</span> (<span class="mono">github.token</span>, <span class="mono">gitlab.token</span>, <span class="mono">forgejo.token</span>, <span class="mono">discord.token</span>, <span class="mono">googlePlay.serviceAccountFile</span>) or the environment (<span class="mono">GITHUB_TOKEN</span>, <span class="mono">GITLAB_TOKEN</span>, <span class="mono">FORGEJO_TOKEN</span>, <span class="mono">DISCORD_TOKEN</span>, <span class="mono">GOOGLE_PLAY_SERVICE_ACCOUNT</span>), then restart the desk. Tokens only need read access; GitHub Discussions need a GitHub token even for public repos. The App Store needs nothing.</p>
   </article>`;
 }
 
@@ -211,7 +219,7 @@ function fillDraft() {
   f.querySelectorAll("[data-f]").forEach((el) => {
     const s = draft.sources[el.dataset.i], k = el.dataset.f;
     if (el.type === "checkbox") el.checked = k === "enabled" ? s.enabled !== false : !!s[k];
-    else el.value = s[k] || "";
+    else el.value = Array.isArray(s[k]) ? s[k].join(", ") : s[k] || "";
   });
   if (found) $("#srcUrl").value = found.pasted || "";
 }
@@ -274,7 +282,7 @@ document.addEventListener("click", async (e) => {
       }
       case "addSrc": {
         const from = document.querySelector('input[name="foundFrom"]:checked')?.value;
-        const s = { ...found.source, id: freeSourceId(found.kind, found.fingerprint), kind: found.kind, view: { name: found.name, url: found.url }, isNew: true,
+        const s = { ...found.source, id: freeSourceId(found.kind, found.fingerprint, found.source.type), kind: found.kind, view: { name: found.name, url: found.url }, isNew: true,
           developer: $("#foundDev").value.trim(), enabled: true, ...(from === "today" ? { since: new Date().toISOString().slice(0, 10) } : {}) };
         draft.sources.push(s); found = null; renderSettings(); break;
       }
