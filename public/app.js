@@ -11,6 +11,7 @@ const SRC_LABEL = { discourse: "Forum", github: "GitHub", gitlab: "GitLab", forg
 let items = new Map(), cfg = {}, job = {}, pending = 0, projects = [], merged = {};
 let projectFilter = "all";             // "all" or a project id: scopes the list, releases, queue and header
 try { projectFilter = localStorage.getItem("fk.project") || "all"; } catch {}
+let view = "overview";                // "overview" (the start page), "tickets", "releases" or "settings"
 let sel = null, typeFilter = "all", tagFilter = "all", sourceFilter = "all", releaseFilter = "all";
 let sortBy = "status";                 // "status", "asked" (most people first) or "new"; the desk remembers it
 try { sortBy = localStorage.getItem("fk.sort") || "status"; } catch {}
@@ -37,7 +38,7 @@ async function api(path, opts = {}) {
 const projectById = (id) => projects.find((p) => p.id === id) || { id, name: id, tagLabel: "tags", sources: [] };
 const projectOf = (it) => projectById(it.project);
 const curProject = () => (projectFilter === "all" ? null : projectById(projectFilter));
-const inProject = (it) => projectFilter === "all" || it.project === projectFilter;
+const inProject = (it) => projectFilter === "all" || view === "overview" || it.project === projectFilter;
 const scoped = () => [...items.values()].filter(inProject);
 const multi = () => projects.length > 1 && projectFilter === "all";
 const kindOfPost = (p) => p.kind || "pasted";
@@ -231,7 +232,7 @@ function renderList() {
 }
 function renderProjects() {
   const s = $("#projectSel");
-  s.hidden = projects.length < 2;
+  s.hidden = projects.length < 2 || view === "overview";
   s.innerHTML = (projects.length > 1 ? `<option value="all">All projects</option>` : "") +
     projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${[...items.values()].filter((it) => it.project === p.id && !CLOSED.has(it.status)).length})</option>`).join("");
   s.value = projectFilter;
@@ -456,29 +457,115 @@ function renderReleases() {
     </article>`);
   v.innerHTML = fillBar() + `<p class="rvintro muted">${rel.length} release${rel.length === 1 ? "" : "s"}, newest first. Tag tickets from the release picker next to a ticket's status. ${esc(triager())} tags them too when a post of yours names the version.</p>` + cards.join("");
 }
-let view = "tickets";
+/* ---------- overview: the start page, one card per project ---------- */
+const WEEK = 7 * 24 * 3600e3;
+const isNew = (it) => Date.now() - Date.parse(it.createdAt || 0) < WEEK;
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const KIND_N = { bug: ["bug", "bugs"], change: ["change", "changes"], feature: ["new feature", "new features"] };
+// Opens one project's tickets (of one kind) or releases, with the other filters cleared.
+async function goProject(id, to = "tickets", type) {
+  await flushNotes();
+  projectFilter = projects.length > 1 ? id : projectFilter;
+  try { localStorage.setItem("fk.project", projectFilter); } catch {}
+  typeFilter = type || "all"; tagFilter = "all"; sourceFilter = "all"; releaseFilter = "all"; sel = null;
+  history.pushState(null, "", location.pathname + location.search + "#" + to);
+  setView(); renderAll(true);
+}
+// How a project's sources stand, in a few words: "2 sources · synced 3 h ago".
+function sourcesLine(p) {
+  const on = p.sources.filter((s) => s.enabled);
+  if (!p.sources.length) return `No sources yet · <a href="#settings">add one</a>`;
+  const last = on.map((s) => Date.parse(s.syncedAt || "")).filter(Boolean).sort((a, b) => b - a)[0];
+  const off = p.sources.length - on.length;
+  return [plural(p.sources.length, "source"), off ? `${off} off` : "", !on.length ? "" : last ? `synced ${esc(ago(new Date(last).toISOString()))}` : "not synced yet"].filter(Boolean).join(" · ");
+}
+// The release to ship next (the oldest one with work left) and the last one shipped.
+function releaseLine(p) {
+  const mine = [...items.values()].filter((it) => it.project === p.id);
+  const vers = [...new Set(mine.map((it) => it.release).filter(Boolean))].sort(cmpRelease);
+  const of = (v) => mine.filter((it) => it.release === v);
+  const left = (v) => of(v).filter((it) => !CLOSED.has(it.status)).length;
+  const next = [...vers].reverse().find((v) => left(v));
+  const shipped = vers.find((v) => !left(v) && of(v).some((it) => it.status === "done"));
+  const planned = mine.filter((it) => !it.release && it.status === "planned").length;
+  const parts = [
+    next ? `Next <span class="mono">${esc(next)}</span>: ${left(next)} of ${of(next).length} to do` : "",
+    shipped ? `last shipped <span class="mono">${esc(shipped)}</span>` : "",
+    planned ? `${plural(planned, "planned ticket")} without a release` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ").replace(/^l/, "L") : "No releases yet";
+}
+function ovStat(n, label, title, cls = "") {
+  return `<div class="ovstat${n ? "" : " zero"} ${cls}" title="${esc(title)}"><b>${n}</b><span>${label}</span></div>`;
+}
+function ovCard(p) {
+  const mine = [...items.values()].filter((it) => it.project === p.id);
+  const open = mine.filter((it) => !CLOSED.has(it.status));
+  const fresh7 = mine.filter(isNew).length;
+  const kinds = GROUPS.map(([t]) => [t, open.filter((it) => it.type === t).length]);
+  const top = [...open].sort(ORDER.asked).slice(0, 3);
+  const id = esc(p.id);
+  return `<article class="ovcard">
+    <header class="ovhead">
+      <h2><a href="#tickets" data-ovproj="${id}" title="Show ${esc(p.name)}'s tickets">${esc(p.name)}</a></h2>
+      <span class="ovsrc">${sourcesLine(p)}</span>
+    </header>
+    ${mine.length ? `
+    <div class="ovstats">
+      ${ovStat(open.length, "open", `${open.length} open of ${mine.length} tickets`)}
+      ${ovStat(fresh7, "new this week", "Tickets made in the last 7 days", fresh7 ? "hot" : "")}
+      ${ovStat(open.filter((it) => it.status === "needs_info").length, "needs info", "Waiting for an answer from someone who reported it")}
+      ${ovStat(open.filter((it) => it.status === "planned").length, "planned", "Open tickets you plan to do")}
+    </div>
+    <div class="ovkinds" role="group" aria-label="Open tickets by kind">
+      ${kinds.map(([t, n]) => `<button class="chip" data-ovproj="${id}" data-t="${t}" ${n ? "" : "disabled"} title="Show ${esc(p.name)}'s ${KIND_N[t][1]}"><span class="shape s-${t}" aria-hidden="true">${SHAPE[t]}</span>${plural(n, ...KIND_N[t])}</button>`).join("")}
+    </div>
+    ${top.length ? `<h3>Most asked for</h3><div class="rvlist">${top.map((it) => `<button class="rvrow t-${it.type}" data-open="${esc(it.id)}" title="Open this ticket">
+        <span class="stripe"></span><span class="rvttl">${esc(it.title)}</span>
+        <span class="rvmeta"><span class="pill s-${it.status}">${STATUSES[it.status] || it.status}</span>${asked(it) > 1 ? `<span class="flag">${asked(it)} asked</span>` : ""}<span class="mono">${esc(it.id)}</span></span>
+      </button>`).join("")}</div>` : `<p class="muted ovnone">Nothing open.</p>`}
+    <footer class="ovfoot"><span>${releaseLine(p)}</span>
+      <span class="rvbtns"><a class="linkbtn" href="#releases" data-ovproj="${id}" data-ovview="releases">Releases</a><a class="linkbtn" href="#tickets" data-ovproj="${id}">All tickets</a></span></footer>`
+    : `<p class="muted ovnone">No tickets yet. ${p.sources.length ? "Sync to fetch its feedback, or add some by hand." : `Add where its feedback comes from in <a href="#settings">Settings</a>.`}</p>`}
+  </article>`;
+}
+function renderOverview() {
+  const v = $("#overviewView");
+  if (!projects.length) {
+    v.innerHTML = `<div class="blank welcome"><img src="/mark-quiet.svg" width="44" height="44" alt=""><b>Welcome to Feedbackkeeper.</b> Add a project and where its feedback comes from (a forum thread, GitHub or GitLab issues) to get started.<br><a class="btn primary" href="#settings">Set up a project</a></div>`;
+    return;
+  }
+  const all = [...items.values()], open = all.filter((it) => !CLOSED.has(it.status)).length, fresh7 = all.filter(isNew).length;
+  v.innerHTML = `<p class="rvintro muted">${plural(open, "open ticket")}${projects.length > 1 ? ` across ${plural(projects.length, "project")}` : ""}, ${fresh7} new in the last 7 days.</p>
+    <div class="ovgrid">${projects.map(ovCard).join("")}</div>`;
+}
+
 function setView() {
   const was = view;
   // A ticket's link (#t=tw-012, as in webhook messages): open it, then tidy the address.
   const t = /^#t=(.+)$/.exec(location.hash);
   if (t) {
     const raw = decodeURIComponent(t[1]), id = merged[raw] || raw;   // a merged ticket's link opens the one it went into
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + location.search + "#tickets");
     if (items.has(id)) { if (projects.length > 1) projectFilter = "all"; sel = id; renderAll(true); }
   }
-  view = location.hash === "#releases" ? "releases" : location.hash === "#settings" ? "settings" : "tickets";
+  view = { "#tickets": "tickets", "#releases": "releases", "#settings": "settings" }[location.hash] || "overview";
   $("#main").hidden = view !== "tickets";
+  $("#overviewView").hidden = view !== "overview";
   $("#releasesView").hidden = view !== "releases";
   $("#settingsView").hidden = view !== "settings";
-  for (const [id, v] of [["#viewTickets", "tickets"], ["#viewReleases", "releases"], ["#viewSettings", "settings"]]) {
+  for (const [id, v] of [["#viewOverview", "overview"], ["#viewTickets", "tickets"], ["#viewReleases", "releases"], ["#viewSettings", "settings"]]) {
     if (view === v) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
   if (view === "releases") renderReleases();
+  if (view === "overview") renderOverview();
+  // The header counts every project on the overview and the picked one elsewhere.
+  if (was !== view && load.done) { renderHeader(); if (view === "tickets") renderList(); }
   // The settings page keeps what you're typing: it's only drawn when you open it (settings.js redraws it after a save).
   if (view === "settings" && was !== "settings") renderSettings();
 }
 window.addEventListener("hashchange", async () => { await flushNotes(); setView(); });
-function showTickets() { if (location.hash) history.pushState(null, "", location.pathname + location.search); setView(); }
+function showTickets() { if (location.hash !== "#tickets") history.pushState(null, "", location.pathname + location.search + "#tickets"); setView(); }
 
 /* ---------- writes ---------- */
 async function patch(id, data) {
@@ -537,8 +624,19 @@ const queued = () => scoped().filter((i) => i.queued).sort((a, b) => (TRANK[a.ty
 async function queuedDetails() { const out = []; for (const q of queued()) out.push({ ...(await detailOf(q.id)), ...q, posts: (await detailOf(q.id)).posts }); return out; }
 
 document.addEventListener("click", async (e) => {
+  const ov = e.target.closest("[data-ovproj]");
+  if (ov) { e.preventDefault(); await goProject(ov.dataset.ovproj, ov.dataset.ovview || "tickets", ov.dataset.t); return; }
   const open = e.target.closest("[data-open]");
-  if (open) { sel = open.dataset.open; showTickets(); renderList(); renderDetail(true); return; }
+  if (open) {
+    sel = open.dataset.open;
+    // From the overview, a ticket opens among its own project's tickets.
+    const t = items.get(sel);
+    if (view === "overview" && t && projects.length > 1 && projectFilter !== t.project) {
+      projectFilter = t.project; tagFilter = "all"; releaseFilter = "all"; sourceFilter = "all"; typeFilter = "all";
+      try { localStorage.setItem("fk.project", projectFilter); } catch {}
+    }
+    showTickets(); renderList(); renderDetail(true); return;
+  }
   const rf = e.target.closest("[data-relfilter]");
   if (rf) { releaseFilter = rf.dataset.relfilter; tagFilter = "all"; $("#showClosed").checked = true; sel = null; showTickets(); renderList(); renderDetail(); return; }
   const rn = e.target.closest("[data-relnotes]"); if (rn) { await copy(releaseNotesMd(rn.dataset.relnotes), "Release notes copied."); return; }
@@ -713,7 +811,7 @@ async function poll() {
 }
 
 /* ---------- boot ---------- */
-function renderAll(force) { renderHeader(); renderList(); renderDetail(force); if (view === "releases") renderReleases(); }
+function renderAll(force) { renderHeader(); renderList(); renderDetail(force); if (view === "releases") renderReleases(); if (view === "overview") renderOverview(); }
 async function load() {
   const s = await api("/api/state");
   items = new Map(s.items.map((i) => [i.id, i])); cfg = s.config; job = s.job; pending = s.pending; projects = s.projects; merged = s.merged || {};
