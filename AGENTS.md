@@ -50,7 +50,10 @@ npm run demo                      # see a UI change on made-up data: http://loca
   environment, never in `data/` and never settable through the API.
 - A new source type: a file in `lib/sources/` with `label, help, fields, fingerprint, validate,
   fromUrl, check, describe, fetch`, registered in `index.js`, with a fake server in
-  `test/sources.test.js` and a row in the README's table.
+  `test/sources.test.js` or `test/more-sources.test.js` and a row in the README's table. Give its
+  messages a `ref` (the short label the desk shows for a post) and an `origin` (what a ticket that
+  starts with it came from) unless the desk already knows how to label its kind, add it to
+  `SRC_LABEL` in `public/app.js`, and to the demo when it helps to see it there.
 - The UI follows [docs/design.md](docs/design.md): its tokens, the shapes beside kind colours, its
   words ("ticket", "Bug / Change / New feature"). Check light, dark and 390 px wide. When a change
   alters what the README's screenshots show, retake them ([docs/images/README.md](docs/images/README.md)).

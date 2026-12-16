@@ -6,6 +6,14 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **More sources**: GitHub Discussions (with comments, replies and the marked answer; optionally only
+  some categories), issues on Codeberg, Forgejo and Gitea, App Store reviews (no account needed),
+  Google Play reviews with your replies (through a service account), and Discord channels, their
+  threads and forum channels (through a bot of your own). Paste their links on the Settings page;
+  a link to your own site is checked to tell a GitLab from a Forgejo or Gitea. Reviews reach Claude
+  with their rating, version and device.
+- `sync.js` takes `--no-<kind>` for every kind of source.
+
 - **Your own triage instructions**: the Claude card on the settings page shows what Claude is told
   to do with each batch, and lets you change it (`{project}` and `{tags}` are filled in), with a
   button for the default. The answer's shape stays fixed, so the desk can't be broken from there.

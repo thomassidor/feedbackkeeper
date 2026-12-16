@@ -2,11 +2,11 @@
 
 <h1 align="center">Feedbackkeeper</h1>
 
-<p align="center">Feedback from your forum threads, GitHub and GitLab, sorted by Claude into bugs, changes and new features,<br>with a brief for Claude Code one click away.</p>
+<p align="center">Feedback from your forums, issue trackers, app store reviews and Discord, sorted by Claude into bugs, changes and new features,<br>with a brief for Claude Code one click away.</p>
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png"><img src="docs/images/desk.png" width="900" alt="The desk: a Tidewatch ticket open, with your notes for Claude Code, what users reported, the state of the thread and a suggested task; the inbox of tickets on the left"></picture></p>
 
-Feedbackkeeper is a triage desk that runs on your own computer. For each of your projects it reads where people talk about it (Discourse forum topics, categories or tags, GitHub issues, GitLab issues), keeps the original posts and images on your disk, and has the Claude CLI file every new message: a new ticket, or a reply added to the ticket it's about. You add your notes, tag releases, and hand a ticket (or a queue of them) to Claude Code with everything it needs.
+Feedbackkeeper is a triage desk that runs on your own computer. For each of your projects it reads where people talk about it (Discourse forum topics, categories or tags; GitHub issues and Discussions; GitLab, Codeberg, Forgejo and Gitea issues; App Store and Google Play reviews; Discord channels), keeps the original posts and images on your disk, and has the Claude CLI file every new message: a new ticket, or a reply added to the ticket it's about. You add your notes, tag releases, and hand a ticket (or a queue of them) to Claude Code with everything it needs.
 
 - **One desk for every project**, each with its own sources, tickets, releases and repo.
 - **Claude does the sorting, you decide.** A status you set by hand stays; when a later post suggests a change ("fixed in the beta!"), the ticket asks you.
@@ -25,7 +25,7 @@ The demo is the real desk with three invented apps and their feedback, already t
 
 <p align="center">
   <img src="docs/images/releases.png" width="330" alt="The Releases page: Tidewatch 2.4.0 with two new features to do, and 2.3.0 shipped with its bug fixes and change">
-  <img src="docs/images/settings.png" width="330" alt="Settings: three projects, each with its forum, GitHub or GitLab sources">
+  <img src="docs/images/settings.png" width="330" alt="Settings: three projects, each with its sources: forums, GitHub, GitLab, the App Store, Google Play and Discord">
   <img src="docs/images/phone.png" width="140" alt="The ticket list on a phone">
 </p>
 
@@ -55,7 +55,7 @@ A sync with a handful of new posts typically uses a few cents' worth of Claude a
 
 ## Projects and sources
 
-Set them up on the **Settings** page (top right, or `/#settings`). A new desk opens there. **Add project** asks for the name, the repo and its local checkout, a sentence on what it is and what to tag tickets with; then paste a link to each place its feedback is (a forum topic, category or tag, a GitHub repo, a GitLab project), press **Check**, and the desk looks it up before you add it. For each source you can give your username there, choose whether to triage everything already there or only what's new from today, and (for GitHub and GitLab) only read issues with certain labels.
+Set them up on the **Settings** page (top right, or `/#settings`). A new desk opens there. **Add project** asks for the name, the repo and its local checkout, a sentence on what it is and what to tag tickets with; then paste a link to each place its feedback is (a forum topic, category or tag; a repo on GitHub, GitLab, Codeberg, Forgejo or Gitea, or its GitHub Discussions; an app on the App Store or Google Play; a Discord channel), press **Check**, and the desk looks it up before you add it. For each source you can give your username there, choose whether to triage everything already there or only what's new from today, and, depending on the kind, only read issues with certain labels, discussions in certain categories, or reviews from certain countries' App Stores. A link to a site of your own is checked to see whether it's a GitLab or a Forgejo/Gitea.
 
 Once a source has been read, it keeps pointing at the same place: to read somewhere else, remove it and add the new place. A removed source's tickets and messages stay, and if you add it back it carries on where it was. A project with tickets can be turned off but not deleted.
 
@@ -101,8 +101,15 @@ Every source has an `id` (unique in its project; it's part of each message's key
 | `discourse-tag` | `base`, `tag` | every topic with that tag |
 | `github` | `repo` (`owner/name`), optionally `labels`, `pullRequests: true`, `apiBase` and `webBase` (GitHub Enterprise) | issues and their comments; with `labels`, only issues with one of them |
 | `gitlab` | `project` (`group/name`), optionally `base` (your own GitLab; gitlab.com otherwise), `labels` | issues and their comments |
+| `github-discussions` | `repo` (`owner/name`), optionally `categories`, `apiBase` and `webBase` | discussions, their comments and replies; needs a GitHub token, even for public repos |
+| `forgejo` | `repo` (`owner/name`), optionally `base` (your own Forgejo or Gitea; Codeberg otherwise), `labels` | issues and their comments |
+| `appstore` | `appId` (the digits after `id` in its App Store link), optionally `countries` (`["us", "gb"]`; `us` otherwise) | the newest reviews in each country's store (Apple's public feed: up to 500 each, without your responses) |
+| `googleplay` | `packageName` (`com.example.app`) | reviews with your replies, and a review's later changes; needs a service account (below) |
+| `discord` | `channel` (its id), optionally `guild` (the server's id) | messages in a channel and its threads, or a forum channel's posts; needs a bot (below) |
 
-Pointing a source somewhere else (another topic, category, tag, repo or forum) starts its progress over: the new place is read from the start (or from `since`). Changing `labels` or `pullRequests` applies to issues that change from then on.
+A review's rating, app version and device go to Claude with its text. Reviews have no username of yours to give; your Google Play replies always count as yours.
+
+Pointing a source somewhere else (another topic, category, tag, repo, app, channel or forum) starts its progress over: the new place is read from the start (or from `since`). Changing `labels` or `pullRequests` applies to issues that change from then on.
 
 The picker next to the title switches between **All projects** and one project; the desk remembers the choice. It scopes the list, the filters, the Releases view, the queue and the header line (open tickets, and how far each source has been read). In **All projects**, every ticket shows its project.
 
@@ -140,10 +147,33 @@ Projects and sources are in `data/settings.json` (above). How the server runs is
 
 - `github.token` (or the `GITHUB_TOKEN` environment variable): optional. Without it GitHub allows 60 requests an hour, enough for a few syncs; a token with read access raises that to 5,000 and reads private repos.
 - `gitlab.token` (or `GITLAB_TOKEN`): optional, but gitlab.com only shows issue comments with one; without it, GitLab sources read issues without their comments (the log says so), and the comments are read once a token is set. A personal access token with `read_api` is enough.
+- `forgejo.token` (or `FORGEJO_TOKEN`): optional; reads private repos on Codeberg, Forgejo or Gitea. An access token with read access to issues and repositories is enough.
+- `discord.token` (or `DISCORD_TOKEN`): needed for Discord sources; see "Discord".
+- `googlePlay.serviceAccountFile` (or `GOOGLE_PLAY_SERVICE_ACCOUNT`): needed for Google Play sources, the path to a service account's JSON key; see "Google Play". App Store reviews need nothing.
 - `claude.model`, `claude.batchSize` (messages per Claude call) and `claude.configDir` (see "Two Claude accounts") are defaults: the Settings page sets them over these, in `data/settings.json`. `CLAUDE_MODEL` in the environment wins over both. `claude.command` (the CLI to run) and `claude.timeoutSeconds` can only be set here, not from a browser.
 - The triage instructions, what Claude is told to do with each batch of messages, are on the Settings page's Claude card. Change them there (`{project}` becomes the project's name, `{tags}` its tags) or put the default back with **Default instructions**. They're saved as `claude.prompt` in `data/settings.json` only while they differ from the default. Each project's name, description, your usernames, its notes, the tickets and the new messages are always added around them, and the answer's shape (bug, change or feature, the statuses, the fields) is fixed by a JSON schema, so instructions can steer Claude but can't break the desk. They apply to new syncs; filed tickets stay as they are.
 - `port`: 4321 by default. `host` (or `HOST`): `127.0.0.1` by default, so only this computer can open the desk; `0.0.0.0` opens it to the network, which needs a password (below).
 - `password.hash` (or `FEEDBACKKEEPER_PASSWORD_HASH`), `hosts`: see "Other devices".
+
+## Google Play
+
+Google lets an app's own developer read its reviews, through a service account:
+
+1. In Google Cloud, pick or create a project, turn on the **Google Play Android Developer API**, create a service account and download a JSON key for it.
+2. In Play Console, **Users and permissions** → **Invite new users**, enter the service account's email, give it access to the app with **Reply to reviews** (it only reads them), and invite it.
+3. Put the key file's path in `config.json` (`googlePlay.serviceAccountFile`) or `GOOGLE_PLAY_SERVICE_ACCOUNT`, and restart the desk.
+
+Google only lists reviews written or changed in the last 7 days, so sync at least once a week; the log says when a sync came too late to see everything. Permissions can take a few hours to reach the API after you invite the account.
+
+## Discord
+
+Discord channels are read by a bot of your own, which only needs to read:
+
+1. In the [Discord developer portal](https://discord.com/developers/applications), create an application, open **Bot**, turn on **Message Content Intent** (without it Discord sends messages without their text), and copy the bot's token into `config.json` (`discord.token`) or `DISCORD_TOKEN`.
+2. Under **OAuth2** → **URL Generator**, tick `bot`, then **View Channels** and **Read Message History**, open the link, and add the bot to your server.
+3. In Discord, right-click the channel → **Copy Link**, and paste it on the Settings page.
+
+A text channel is read with its threads; a forum channel's posts are read as threads, each message continuing its post. Replies continue the message they answer, and bots' messages are left out. A first sync reads the whole channel (or from the source's start date) in steps of 2,000 messages.
 
 ## Other devices
 
@@ -170,7 +200,7 @@ docker compose up -d                              # the desk on http://localhost
 docker compose exec -it feedbackkeeper claude     # once: type /login, sign in, then /exit
 ```
 
-The Claude login is kept in the `claude` volume, the desk's data in the `data` volume; back the data up with `docker compose cp feedbackkeeper:/data ./feedbackkeeper-backup`. Instead of `/login`, you can run `claude setup-token` on any computer with Claude Code and put the token in a `.env` file next to `compose.yaml` as `CLAUDE_CODE_OAUTH_TOKEN=…`; GitHub and GitLab tokens go there too (`GITHUB_TOKEN`, `GITLAB_TOKEN`).
+The Claude login is kept in the `claude` volume, the desk's data in the `data` volume; back the data up with `docker compose cp feedbackkeeper:/data ./feedbackkeeper-backup`. Instead of `/login`, you can run `claude setup-token` on any computer with Claude Code and put the token in a `.env` file next to `compose.yaml` as `CLAUDE_CODE_OAUTH_TOKEN=…`; the other tokens go there too (`GITHUB_TOKEN`, `GITLAB_TOKEN`, `FORGEJO_TOKEN`, `DISCORD_TOKEN`). For Google Play, mount the key file into the container and set `GOOGLE_PLAY_SERVICE_ACCOUNT` to its path inside it.
 
 `compose.yaml` publishes the port on `127.0.0.1` only, so no password is needed. To use the desk from other devices, make a password hash (`docker compose run --rm feedbackkeeper npm run password`), put it in `.env` as `FEEDBACKKEEPER_PASSWORD_HASH=scrypt:…`, remove `FEEDBACKKEEPER_NO_PASSWORD` from `compose.yaml` and publish the port as `"4321:4321"` (see "Other devices").
 
@@ -179,14 +209,14 @@ In a container, **Open in Claude Code** still opens the Claude desktop app on th
 ## Testing
 
 ```sh
-npm test                                   # offline: fake forum, GitHub, GitLab and Claude, a few seconds
+npm test                                   # offline: fake forum, forges, stores, Discord and Claude, under a minute
 npm run demo                               # the desk on made-up data (demo/seed.js), deleted when it stops
 npm run sync:sandbox                       # a real sync on a copy of data/ in sandbox/ (data/ is never touched)
 npm run sync:sandbox -- --fresh            # throw the sandbox away and copy data/ again
 npm run sync:sandbox -- --fake-claude      # real fetches, but test/fake-claude stands in for Claude (no Claude usage)
 ```
 
-`sync.js` also takes `--no-forum`, `--no-github`, `--no-gitlab` and `--no-images`, and the sandbox passes them on. The tests use their own config file; `FEEDBACKKEEPER_CONFIG` points the desk at any config file instead of `config.json`. In PowerShell, call `node test/sandbox-sync.js --fresh` directly, since PowerShell drops the `--` npm needs. Set `FEEDBACKKEEPER_DATA` to point the desk or a sync at any other data folder.
+`sync.js` also takes `--no-forum`, `--no-github`, `--no-gitlab`, `--no-forgejo`, `--no-appstore`, `--no-googleplay`, `--no-discord` and `--no-images`, and the sandbox passes them on. The tests use their own config file; `FEEDBACKKEEPER_CONFIG` points the desk at any config file instead of `config.json`. In PowerShell, call `node test/sandbox-sync.js --fresh` directly, since PowerShell drops the `--` npm needs. Set `FEEDBACKKEEPER_DATA` to point the desk or a sync at any other data folder.
 
 ## Files
 

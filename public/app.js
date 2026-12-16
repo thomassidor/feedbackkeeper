@@ -5,7 +5,7 @@ const STATUSES = { open: "Open", needs_info: "Needs info", planned: "Planned", d
 const CLOSED = new Set(["done", "wont_do"]);
 const RANK = { open: 0, needs_info: 1, planned: 2, upstream: 3, done: 4, wont_do: 5 };
 const TRANK = { bug: 0, change: 1, feature: 2 };
-const SRC_LABEL = { discourse: "Forum", github: "GitHub", gitlab: "GitLab", pasted: "Pasted" };
+const SRC_LABEL = { discourse: "Forum", github: "GitHub", gitlab: "GitLab", forgejo: "Forgejo", appstore: "App Store", googleplay: "Google Play", discord: "Discord", pasted: "Pasted" };
 // Posts and tickets from before version 3 name their source by id; these were the ids then.
 
 let items = new Map(), cfg = {}, job = {}, pending = 0, projects = [];
@@ -58,6 +58,7 @@ function sourcesOf(it) {
 }
 function postLabel(p) {
   const kind = kindOfPost(p);
+  if (p.ref) return p.ref;
   if (kind === "github" || kind === "gitlab") return `${kind === "github" ? "GH" : "GL"} ${p.pr ? "PR " : ""}#${p.n}${p.sub ? " · comment" : ""}`;
   if (kind === "pasted") return "pasted";
   return p.topic ? `#${p.n} · ${p.thread || "topic " + p.topic}` : `#${p.n}`;
@@ -194,7 +195,7 @@ function renderList() {
           <span class="pill s-${it.status}">${STATUSES[it.status] || it.status}</span>
           ${multi() ? `<span class="projtag">${esc(projectOf(it).name)}</span>` : ""}
           ${tagsHtml(it)}
-          <span class="mono">${it.firstPost ? "#" + it.firstPost : (k => k ? SRC_LABEL[k] : it.posts?.[0]?.role === "developer" ? "idea" : "pasted")([...sourcesOf(it)].find((k) => k !== "pasted"))}</span>
+          <span class="mono">${it.firstPost ? "#" + it.firstPost : (k => k ? SRC_LABEL[k] : it.posts?.[0]?.role === "developer" ? "idea" : "pasted")([it.source?.kind, ...sourcesOf(it)].find((k) => k && k !== "pasted" && sourcesOf(it).has(k)))}</span>
           ${fresh.created.has(it.id) ? `<span class="flag new">new</span>` : fresh.updated.has(it.id) ? `<span class="flag new">updated</span>` : ""}
           ${it.suggestion ? `<span class="flag sugg">◆ suggests ${esc(STATUSES[it.suggestion.status])}</span>` : ""}
           ${it.notes?.trim() ? `<span class="flag">✎ notes</span>` : ""}

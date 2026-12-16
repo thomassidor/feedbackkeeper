@@ -5,6 +5,9 @@
   "hosts": [],
   "github": { "token": "" },
   "gitlab": { "token": "" },
+  "forgejo": { "token": "" },
+  "discord": { "token": "" },
+  "googlePlay": { "serviceAccountFile": "" },
   "claude": {
     "command": "claude",
     "model": "sonnet",

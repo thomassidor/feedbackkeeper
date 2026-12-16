@@ -16,7 +16,7 @@ if (!win) fs.chmodSync(fakeClaude, 0o755);
 
 const tempData = () => fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-test-"));
 function env(dir, extra = {}) {
-  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(FEEDBACK(DESK|KEEPER)_|GITHUB_TOKEN|GITLAB_TOKEN)/.test(k)));
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(FEEDBACK(DESK|KEEPER)_|GITHUB_TOKEN|GITLAB_TOKEN|FORGEJO_TOKEN|DISCORD_TOKEN|GOOGLE_PLAY_SERVICE_ACCOUNT)/.test(k)));
   const cfg = path.join(dir, "test-config.json");
   if (!fs.existsSync(cfg)) fs.writeFileSync(cfg, "{}");
   return { ...clean, FEEDBACKKEEPER_DATA: dir, FEEDBACKKEEPER_CONFIG: cfg, CLAUDE_CMD: fakeClaude, ...extra };
@@ -223,7 +223,7 @@ test("the settings API adds, checks, edits and protects projects", async () => {
     assert.equal(r.status, 400);
     assert.match(r.body.error, /Not found/);
     r = await srv.call("POST", "/api/sources/check", { url: "mailto:someone" });
-    assert.match(r.body.error, /isn't a link to/);
+    assert.match(r.body.error, /isn't a link Feedbackkeeper can read/);
 
     const shop = { name: "Shop", prefix: "sh", about: "a web shop", sources: [
       { id: "forum", type: "discourse-category", base: fake.base, category: 5, developer: "dev", checked: { name: "Feedback category", url: `${fake.base}/c/feedback/5` } },
