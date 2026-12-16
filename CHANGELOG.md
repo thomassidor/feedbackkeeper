@@ -13,6 +13,8 @@ All notable changes are listed here. The format follows
 - **Release replies.** A release with shipped tickets can copy a reply for the forum or issue tracker
   where people asked: what shipped, grouped into bug fixes, changes and new features, with an
   @mention of who reported or asked for each one there.
+- **Merge and move.** Merge a duplicate ticket into another (messages, images, tags and notes), or
+  move one message to another ticket. Links to a removed ticket open the one it went into.
 - **Most asked for.** A ticket counts the people who reported it or want it too, plus 👍 on its GitHub
   issues and upvotes on GitLab ones; the list shows "3 asked" and can sort by it, or by newest.
   "+1" and "me too" messages now go to their ticket instead of being skipped.

@@ -91,6 +91,19 @@
   </form>
 </dialog>
 
+<dialog id="pickDlg">
+  <form method="dialog" id="pickForm">
+    <h2 id="pickTitle">Merge into another ticket</h2>
+    <p class="muted" id="pickHelp"></p>
+    <input class="search" id="pickIn" list="pickList" placeholder="Type a ticket's number or words from its title" autocomplete="off" required aria-label="Ticket">
+    <datalist id="pickList"></datalist>
+    <div class="row2 end">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" id="pickGo" value="ok">Merge</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast" hidden></div>
 <script src="/app.js"></script>
 <script src="/settings.js"></script>

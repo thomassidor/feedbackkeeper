@@ -8,7 +8,7 @@ const TRANK = { bug: 0, change: 1, feature: 2 };
 const SRC_LABEL = { discourse: "Forum", github: "GitHub", gitlab: "GitLab", forgejo: "Forgejo", appstore: "App Store", googleplay: "Google Play", discord: "Discord", pasted: "Pasted" };
 // Posts and tickets from before version 3 name their source by id; these were the ids then.
 
-let items = new Map(), cfg = {}, job = {}, pending = 0, projects = [];
+let items = new Map(), cfg = {}, job = {}, pending = 0, projects = [], merged = {};
 let projectFilter = "all";             // "all" or a project id: scopes the list, releases, queue and header
 try { projectFilter = localStorage.getItem("fk.project") || "all"; } catch {}
 let sel = null, typeFilter = "all", tagFilter = "all", sourceFilter = "all", releaseFilter = "all";
@@ -295,6 +295,7 @@ async function renderDetail(force) {
           <option value="__new">+ New release…</option>
         </select>
         <span class="mono" style="color:var(--faint)">${esc(it.id)}</span>
+        <button class="linkbtn" id="mergeBtn" title="This ticket is a duplicate: move its messages, images, tags and notes into another ticket">Merge into…</button>
       </div>
       ${it.suggestion ? `<div class="suggest"><span>${esc(triager())} suggests ${[it.suggestion.status && `<b>${esc(STATUSES[it.suggestion.status])}</b>`, it.suggestion.release && `release <b>${esc(it.suggestion.release)}</b>`].filter(Boolean).join(" and ")}${it.suggestion.reason ? ": " + esc(it.suggestion.reason) : ""}</span>
         <button class="btn" data-sugg="1">Accept</button><button class="linkbtn" data-sugg="0">Dismiss</button></div>` : ""}
@@ -324,7 +325,8 @@ async function renderDetail(force) {
     <section class="blk" ${(it.posts || []).length ? "" : "hidden"}><h3>Messages</h3>
       <ul class="timeline">${(it.posts || []).map((p) => `
         <li class="${p.role === "developer" ? "dev" : ""}">
-          <div class="who"><span class="srcbadge">${SRC_LABEL[kindOfPost(p)]}</span>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="mono">${esc(postLabel(p))} ↗</a>` : `<span class="mono">${esc(postLabel(p))}</span>`} · <b>${esc(p.author)}</b>${p.role === "developer" ? " (you)" : ""} · ${esc(p.date)}</div>
+          <div class="who"><span class="srcbadge">${SRC_LABEL[kindOfPost(p)]}</span>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="mono">${esc(postLabel(p))} ↗</a>` : `<span class="mono">${esc(postLabel(p))}</span>`} · <b>${esc(p.author)}</b>${p.role === "developer" ? " (you)" : ""} · ${esc(p.date)}
+            <button class="linkbtn movebtn" data-move="${esc(p.key)}" title="This message is about another ticket: move it there">Move…</button></div>
           <div>${esc(p.gist)}</div>
           ${p.original ? `<details class="orig"><summary>Original text</summary><pre>${esc(p.original)}</pre></details>` : ""}
         </li>`).join("")}</ul>
@@ -440,7 +442,7 @@ function setView() {
   // A ticket's link (#t=tw-012, as in webhook messages): open it, then tidy the address.
   const t = /^#t=(.+)$/.exec(location.hash);
   if (t) {
-    const id = decodeURIComponent(t[1]);
+    const raw = decodeURIComponent(t[1]), id = merged[raw] || raw;   // a merged ticket's link opens the one it went into
     history.replaceState(null, "", location.pathname + location.search);
     if (items.has(id)) { if (projects.length > 1) projectFilter = "all"; sel = id; renderAll(true); }
   }
@@ -527,6 +529,7 @@ document.addEventListener("click", async (e) => {
   const li = e.target.closest(".item"); if (li) { await flushNotes(); sel = li.dataset.id; renderList(); renderDetail(true); return; }
   const b = e.target.closest("button"); if (!b) return;
   const it = sel && items.get(sel);
+  if (b.dataset.move && it) { openPick(it, b.dataset.move); return; }
   if (b.dataset.sugg && it) {
     const updated = await api(`/api/items/${it.id}/suggestion`, { method: "POST", body: JSON.stringify({ accept: b.dataset.sugg === "1" }) });
     items.set(it.id, updated); details.delete(it.id); renderList(); renderDetail(true); renderHeader(); return;
@@ -555,6 +558,7 @@ document.addEventListener("click", async (e) => {
         openPanel(); poll(); break;
       case "filtBtn": { const open = $(".filters").classList.toggle("open"); b.setAttribute("aria-expanded", open); break; }
       case "syncClose": $("#syncPanel").hidden = true; break;
+      case "mergeBtn": if (it) openPick(it, null); break;
       case "pasteBtn": if (curProject()) $("#pasteProject").value = curProject().id; $("#pasteDlg").showModal(); $("#pasteText").focus(); break;
     }
   } catch (err) { toast(err.message); }
@@ -622,6 +626,46 @@ $("#pasteForm").addEventListener("submit", async (e) => {
   } catch (err) { toast(err.message); }
 });
 
+/* ---------- merge and move ---------- */
+// One dialog for both: merging the open ticket into another, or moving one of its messages (key) to another.
+// The other ticket is picked from the same project's tickets, by number or title.
+let picking = null;
+function openPick(it, key) {
+  picking = { id: it.id, key };
+  const others = [...items.values()].filter((o) => o.project === it.project && o.id !== it.id).sort(ORDER.status);
+  $("#pickList").innerHTML = others.map((o) => `<option value="${esc(o.id)} · ${esc(o.title)}"></option>`).join("");
+  $("#pickTitle").textContent = key ? "Move a message to another ticket" : `Merge ${it.id} into another ticket`;
+  $("#pickHelp").textContent = key
+    ? `The message and its images leave ${it.id}${(it.posts || []).length === 1 ? `, its only message, so ${it.id} is removed` : ""}.`
+    : `Its messages, images, tags and notes go into the ticket you pick, and ${it.id} is removed. The other ticket keeps its own type, status and release.`;
+  $("#pickGo").textContent = key ? "Move" : "Merge";
+  $("#pickIn").value = "";
+  $("#pickDlg").showModal(); $("#pickIn").focus();
+}
+$("#pickForm").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "ok" || !picking) return;
+  e.preventDefault();
+  const target = $("#pickIn").value.trim().split(/\s/)[0];
+  const to = items.get(target);
+  if (!to) { toast(`Pick a ticket from the list (no ticket "${target}").`); return; }
+  try {
+    const { id, key } = picking;
+    if (key) {
+      const r = await api(`/api/items/${id}/move`, { method: "POST", body: JSON.stringify({ key, to: to.id }) });
+      if (r.from) items.set(id, r.from); else { items.delete(id); merged[id] = to.id; sel = to.id; }
+      items.set(to.id, r.to);
+      toast(r.from ? `Moved to ${to.id}.` : `Moved to ${to.id}; ${id} had no other message and was removed.`);
+    } else {
+      const r = await api(`/api/items/${id}/merge`, { method: "POST", body: JSON.stringify({ into: to.id }) });
+      items.delete(id); merged[id] = to.id; items.set(to.id, r.to); sel = to.id;
+      toast(`Merged ${id} into ${to.id}.`);
+    }
+    details.delete(id); details.delete(to.id);
+    $("#pickDlg").close(); picking = null;
+    renderAll(true);
+  } catch (err) { toast(err.message); }
+});
+
 /* ---------- sync panel ---------- */
 function openPanel() { $("#syncPanel").hidden = false; }
 function renderJob() {
@@ -650,7 +694,7 @@ async function poll() {
 function renderAll(force) { renderHeader(); renderList(); renderDetail(force); if (view === "releases") renderReleases(); }
 async function load() {
   const s = await api("/api/state");
-  items = new Map(s.items.map((i) => [i.id, i])); cfg = s.config; job = s.job; pending = s.pending; projects = s.projects;
+  items = new Map(s.items.map((i) => [i.id, i])); cfg = s.config; job = s.job; pending = s.pending; projects = s.projects; merged = s.merged || {};
   // A new desk has nothing to show yet: start on the settings page, where the first project is set up.
   if (!projects.length && !location.hash && !load.done) history.replaceState(null, "", "#settings");
   load.done = true;
