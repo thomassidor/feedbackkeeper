@@ -8,6 +8,7 @@ import { PROJECTS, projectById } from "./lib/settings.js";
 import { store } from "./lib/store.js";
 import { kindOf, SOURCE_TYPES } from "./lib/sources/index.js";
 import { localFile } from "./lib/images.js";
+import { mergeTickets, moveMessage } from "./lib/tickets.js";
 import { job, startFill, startSync, addPasted, pendingCount } from "./lib/sync.js";
 import { checkSource, deleteProject, handoffSettings, saveHandoff, saveProject, saveTriage, settingsView } from "./lib/admin.js";
 import { AGENTS, agentName, agentStatus, home } from "./lib/agents.js";
@@ -80,6 +81,7 @@ async function api(req, res, url) {
       items: Object.values(store.db.items).filter((it) => projectById(it.project)).map((it) => ({ ...withImages(it), votes: votesOf(it) })),
       job: jobSummary(),
       pending: pendingCount(),
+      merged: store.db.merged || {},
       projects: PROJECTS.map((p) => ({ id: p.id, name: p.name, prefix: p.prefix, repoUrl: p.repoUrl, repoPath: p.repoPath, tagLabel: p.tagLabel,
         sources: p.sources.map((s) => ({ id: s.id, type: s.type, kind: kindOf(s.type), enabled: s.enabled !== false,
           ...SOURCE_TYPES[s.type].describe(s, store.db.sources[p.id]?.[s.id]) })) })),
@@ -123,6 +125,14 @@ async function api(req, res, url) {
       item.updatedAt = new Date().toISOString();
       store.saveDb();
       return send(res, 200, withImages(item));
+    }
+    // Fixing the agent's filing: this ticket into another, or one of its messages to another ticket.
+    if ((parts[3] === "merge" || parts[3] === "move") && m === "POST") {
+      if (job.running) return send(res, 409, { error: "A sync is running. Try again when it's finished." });
+      const b = await json(req);
+      if (parts[3] === "merge") return send(res, 200, { to: withImages(mergeTickets(item.id, b.into)) });
+      const r = moveMessage(item.id, b.key, b.to);
+      return send(res, 200, { from: r.from && withImages(r.from), to: withImages(r.to) });
     }
     if (parts[3] === "images" && m === "POST") {
       const name = (url.searchParams.get("name") || "screenshot.png").replace(/[^\w.\-]+/g, "_").slice(-80);
