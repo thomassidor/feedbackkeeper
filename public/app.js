@@ -360,6 +360,33 @@ function releaseNotesMd(r) {
   }
   return L.join("\n");
 }
+// A reply for the place the feedback came from, announcing what a release shipped: its done tickets grouped by
+// kind, each with an @mention of the people who reported or asked for it there. Mentions only work where the
+// author is a username: forums and issue trackers. Without such a place, the reply has no mentions.
+const MENTIONS = ["discourse", "github", "gitlab", "forgejo"];
+const REPLY_LABEL = { discourse: "forum", github: "GitHub", gitlab: "GitLab", forgejo: "Forgejo" };
+const shippedIn = (r) => relItems(r).filter((it) => it.status === "done");
+const askers = (it, kind) => [...new Set((it.posts || []).filter((p) => p.role === "reporter" && p.kind === kind && p.author).map((p) => p.author))];
+const replyKinds = (r) => MENTIONS.filter((k) => shippedIn(r).some((it) => askers(it, k).length));
+function releaseReplyMd(r, kind) {
+  const shipped = shippedIn(r), L = [`${relParts(r).version} is out. What's in it:`, ""];
+  for (const [t, label] of GROUPS) {
+    const g = shipped.filter((it) => it.type === t);
+    if (!g.length) continue;
+    L.push(`**${label}**`, ...g.map((it) => {
+      const who = kind ? askers(it, kind) : [];
+      return `- ${it.title}${who.length ? ` (${who.map((a) => "@" + a).join(", ")})` : ""}`;
+    }), "");
+  }
+  L.push(shipped.some((it) => kind && askers(it, kind).length) ? "Thanks to everyone who reported these or asked for them." : "Thanks for the reports and ideas.");
+  return L.join("\n");
+}
+function replyBtns(r) {
+  if (!shippedIn(r).length) return "";
+  const kinds = replyKinds(r);
+  return (kinds.length ? kinds : [""]).map((k) => `<button class="linkbtn" data-relreply="${esc(r)}" data-kind="${k}"
+    title="Copy a reply announcing what shipped${k ? `, mentioning who asked for each on ${esc(SRC_LABEL[k])}` : ""}">Copy ${k ? REPLY_LABEL[k] + " " : ""}reply</button>`).join("");
+}
 function rvRow(it) {
   return `<button class="rvrow t-${it.type}" data-open="${esc(it.id)}" title="Open this ticket">
     <span class="stripe"></span>
@@ -383,6 +410,7 @@ function renderReleases() {
         <span class="rvcounts">${counts.map(([t, label, n]) => `<span class="c-${t}">${n} ${n === 1 ? ONE[t] : label}</span>`).join(" · ")}</span>
         <span class="rvbtns">
           <button class="linkbtn" data-relnotes="${esc(r)}" title="Copy the release notes as markdown">Copy notes</button>
+          ${replyBtns(r)}
           <button class="linkbtn" data-relfilter="${esc(r)}" title="Show these tickets in the ticket list">Show in list</button>
         </span>
       </header>
@@ -481,6 +509,7 @@ document.addEventListener("click", async (e) => {
   const rf = e.target.closest("[data-relfilter]");
   if (rf) { releaseFilter = rf.dataset.relfilter; tagFilter = "all"; $("#showClosed").checked = true; sel = null; showTickets(); renderList(); renderDetail(); return; }
   const rn = e.target.closest("[data-relnotes]"); if (rn) { await copy(releaseNotesMd(rn.dataset.relnotes), "Release notes copied."); return; }
+  const rr = e.target.closest("[data-relreply]"); if (rr) { await copy(releaseReplyMd(rr.dataset.relreply, rr.dataset.kind), "Reply copied. Paste it into the thread."); return; }
   const chip = e.target.closest(".chip"); if (chip) { typeFilter = chip.dataset.t; renderList(); return; }
   const rtag = e.target.closest(".reltag"); if (rtag) { e.stopPropagation(); releaseFilter = releaseFilter === rtag.dataset.r ? "all" : rtag.dataset.r; renderList(); if (sel) renderDetail(); return; }
   const tag = e.target.closest(".tag"); if (tag) { e.stopPropagation(); tagFilter = tagFilter === tag.dataset.w ? "all" : tag.dataset.w; renderList(); if (sel) renderDetail(); return; }

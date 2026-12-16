@@ -188,7 +188,8 @@ dialog form{display:flex;flex-direction:column;gap:10px}
 .rvcard.faded .rvhead h2{font-family:var(--font-display);font-weight:600;font-size:17px}
 .rvcounts{color:var(--muted);font-size:12.5px}
 .rvcounts .c-bug{color:var(--bug)} .rvcounts .c-change{color:var(--change)} .rvcounts .c-feature{color:var(--feature)}
-.rvbtns{margin-left:auto;display:flex;gap:14px}
+.rvbtns{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 14px}
+.rvbtns .linkbtn{white-space:nowrap}
 .rvcard h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 2px;font-weight:600}
 .rvlist{display:flex;flex-direction:column}
 .rvrow{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:8px 4px 8px 0;border-radius:0}
