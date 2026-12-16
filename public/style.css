@@ -180,6 +180,7 @@ dialog form{display:flex;flex-direction:column;gap:10px}
 .rv > *{max-width:880px}
 .rv .blank{color:var(--muted);padding-top:40px;max-width:52ch}
 .rvintro{margin:0 0 12px;font-size:13px}
+.rvfill{background:var(--accent-soft);margin:0 0 12px}
 .rvcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 10px;margin-bottom:14px}
 .rvcard.faded{background:transparent;border-style:dashed}
 .rvhead{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:4px}

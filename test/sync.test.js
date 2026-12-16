@@ -213,5 +213,5 @@ test("data from another version is refused, not misread", () => {
   const res = spawnSync(process.execPath, ["sync.js", "--no-images"], { cwd: ROOT, encoding: "utf8",
     env: { ...process.env, FEEDBACKKEEPER_DATA: dir, FEEDBACKKEEPER_CONFIG: tempConfig(dir), CLAUDE_CMD: script("fake-claude") } });
   assert.notEqual(res.status, 0);
-  assert.match(res.stderr, /data version 2; this Feedbackkeeper reads version 3/);
+  assert.match(res.stderr, /data version 2; this Feedbackkeeper reads version 4/);
 });

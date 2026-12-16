@@ -50,8 +50,8 @@ npm run demo                      # see a UI change on made-up data: http://loca
   `lib/store.js`, with a test that upgrades old data.
 - **A message key never changes**: `${keyPrefix}${sourceId}:${rest}`. Tickets point at messages
   by key, so changing how keys are made orphans every ticket.
-- **Your edits win over the agent's**: notes, releases, the queue and hand-offs are never changed by
-  a sync; a type or status set by hand is locked, and the agent can only suggest a change to it.
+- **Your edits win over the agent's**: notes, the queue and hand-offs are never changed by a sync;
+  a type, status or release set by hand is locked, and the agent can only suggest a change to it.
 - **Tokens and the agents' commands stay out of the browser**: they're only in `config.json` or the
   environment, never in `data/` and never settable through the API.
 - **Nothing from a feedback message runs or pings anyone**: titles and text reach webhooks escaped for

@@ -6,6 +6,13 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Releases from triage.** The agent tags a ticket with the release a developer post names ("1.0.3
+  is in testing: …"). A release you set or clear by hand is locked like type and status: the agent
+  only suggests a change, and the suggestion can now carry a release. **Fill in releases** on the
+  Releases page has the agent read the threads of shipped and planned tickets without one.
+- Data version 4: releases set before it count as set by hand. The desk upgrades `db.json` when it
+  starts and keeps the old file as `db.json.v3.bak`.
+
 ## [0.2.0] - 2026-12-16
 
 More sources, other agents than Claude, automatic sync with webhooks, and briefs that work from another

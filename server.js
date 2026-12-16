@@ -8,7 +8,7 @@ import { PROJECTS, projectById } from "./lib/settings.js";
 import { store } from "./lib/store.js";
 import { kindOf, SOURCE_TYPES } from "./lib/sources/index.js";
 import { localFile } from "./lib/images.js";
-import { job, startSync, addPasted, pendingCount } from "./lib/sync.js";
+import { job, startFill, startSync, addPasted, pendingCount } from "./lib/sync.js";
 import { checkSource, deleteProject, handoffSettings, saveHandoff, saveProject, saveTriage, settingsView } from "./lib/admin.js";
 import { AGENTS, agentName, agentStatus, home } from "./lib/agents.js";
 import { triageSettings } from "./lib/settings.js";
@@ -57,7 +57,8 @@ function jobSummary() {
   return { running: job.running, auto: job.auto, startedAt: job.startedAt, finishedAt: job.finishedAt, error: job.error, result: job.result, log: job.log.slice(-200), autoSync: autoSyncStatus() };
 }
 
-// release: the version a ticket went into or is planned for. Only set by hand; triage never touches it.
+// release: the version a ticket went into or is planned for. Triage fills it in when a developer post names it;
+// once you set or clear it by hand it's locked, like type and status, and the agent can only suggest a change.
 // Claude desktop cuts a linked prompt at about 14,000 characters, Cursor has its own limit, and Windows caps the
 // command line that hands a link to an app at 32,767. Keep links well under all of them; longer briefs go by file.
 const MAX_LINK = 8000;
@@ -90,10 +91,16 @@ async function api(req, res, url) {
       const patch = await json(req);
       for (const [k, v] of Object.entries(patch)) {
         if (!EDITABLE.has(k)) continue;
-        if (k === "release") { const r = String(v ?? "").trim(); if (r) item.release = r; else delete item.release; continue; }
+        if (k === "release") {
+          const r = String(v ?? "").trim();
+          if (r) item.release = r; else delete item.release;
+          item.locked = [...new Set([...(item.locked || []), "release"])];
+          if (item.suggestion) { delete item.suggestion.release; if (!item.suggestion.status) delete item.suggestion; }
+          continue;
+        }
         item[k] = v;
         if (k === "type" || k === "status") item.locked = [...new Set([...(item.locked || []), k])];
-        if (k === "status") delete item.suggestion;
+        if (k === "status" && item.suggestion) { delete item.suggestion.status; if (!item.suggestion.release) delete item.suggestion; }
       }
       item.updatedAt = new Date().toISOString();
       store.saveDb();
@@ -102,8 +109,10 @@ async function api(req, res, url) {
     if (parts[3] === "suggestion" && m === "POST") {
       const { accept } = await json(req);
       if (item.suggestion && accept) {
-        item.status = item.suggestion.status;
-        item.locked = [...new Set([...(item.locked || []), "status"])];
+        const { status, release } = item.suggestion;
+        if (status) item.status = status;
+        if (release) item.release = release;
+        item.locked = [...new Set([...(item.locked || []), ...(status ? ["status"] : []), ...(release ? ["release"] : [])])];
       }
       delete item.suggestion;
       item.updatedAt = new Date().toISOString();
@@ -186,6 +195,16 @@ async function api(req, res, url) {
       return send(res, 200, { url, file, inline: false, brief, paste: !!from && !brief });
     }
     return send(res, 200, { url, file, inline });
+  }
+
+  // The Releases page's "Fill in releases": the agent reads the threads of done and planned tickets without one.
+  if (parts[1] === "releases" && parts[2] === "fill" && m === "POST") {
+    if (job.running) return send(res, 409, { error: "A sync is running. Try again when it's finished." });
+    const { project } = await json(req);
+    const list = project ? [projectById(project)].filter(Boolean) : PROJECTS;
+    if (!list.length) return send(res, 400, { error: `Unknown project "${project}".` });
+    startFill(list).catch(() => {});
+    return send(res, 202, jobSummary());
   }
 
   if (parts[1] === "paste" && m === "POST") {

@@ -12,6 +12,13 @@ if (args[0] === "auth") {
 
 let prompt = "";
 for await (const chunk of process.stdin) prompt += chunk;
+// Filling in releases (the Releases page's button): the first version each ticket's threadStatus names.
+if (prompt.includes("# Tickets without a release")) {
+  const tickets = JSON.parse(prompt.split("# Tickets without a release")[1].split("Answer with")[0]);
+  const releases = tickets.map((t) => ({ id: t.id, release: (/\b\d+\.\d+(?:\.\d+)?\b/.exec(t.threadStatus) || [""])[0] })).filter((r) => r.release);
+  process.stdout.write(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "", structured_output: { releases }, total_cost_usd: 0 }));
+  process.exit(0);
+}
 const section = prompt.split("# New messages")[1] || "[]";
 const messages = JSON.parse(section.slice(section.indexOf("["), section.lastIndexOf("]") + 1));
 
