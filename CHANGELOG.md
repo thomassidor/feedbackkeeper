@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **A tidier header.** One row on a computer: the name, the project, a short status ("6 open of 10 ·
+  synced 12 min ago"), the views, Add feedback and Sync. The status opens a popover with each source
+  and the next automatic sync. Two rows on a phone.
+
 ## [0.3.0] - 2026-12-16
 
 Closing the loop with the people who asked: releases filled in by the agent, replies that tell them what

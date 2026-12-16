@@ -32,22 +32,39 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 
 /* The plum band, edge to edge. */
-header.top{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px 16px;margin:0 -16px;background:var(--brand);color:var(--on-brand)}
-.brand{display:flex;flex-direction:column;min-width:0;margin-right:auto}
-.brand h1{font-family:var(--font-display);font-size:19px;font-weight:600;line-height:1.15;margin:0;letter-spacing:-.015em}
-.brandrow{display:flex;align-items:center;gap:9px;min-width:0}
-.brandrow .mark{flex:none}
+/* One row: the name and project, how things stand, then the views and the two actions. */
+header.top{display:flex;align-items:center;gap:8px 14px;flex-wrap:nowrap;padding:10px 16px;margin:0 -16px;background:var(--brand);color:var(--on-brand);position:relative;z-index:5}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand h1{font-family:var(--font-display);font-size:19px;font-weight:600;line-height:1.15;margin:0;letter-spacing:-.015em;white-space:nowrap}
+.brand .mark{flex:none}
+.brand .demotag{margin:0}
+.brand .projsel{margin-left:4px}
+.status{position:relative;margin-right:auto;min-width:0}
+.status summary{list-style:none;cursor:pointer;color:var(--brand-sub);font-size:12.5px;padding:4px 8px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status summary::-webkit-details-marker{display:none}
+.status summary::after{content:"▾";margin-left:5px;font-size:10px;opacity:.7}
+.status summary:hover,.status[open] summary{color:var(--on-brand);background:rgba(255,255,255,.08)}
+.statuspop{position:absolute;top:calc(100% + 6px);left:0;width:min(440px,calc(100vw - 24px));background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 30px rgba(20,8,24,.22);padding:10px 14px;font-size:13px}
+.statuspop h4{margin:8px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.statuspop ul{list-style:none;margin:0;padding:0}
+.statuspop li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.statuspop li:last-child{border-bottom:0}
+.statuspop .sname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.statuspop .sname a{color:inherit}
+.statuspop .swhen{color:var(--muted);font-size:12px;white-space:nowrap}
+.statuspop p{margin:8px 0 2px;font-size:12px}
+.statuspop a{color:var(--accent)}
 .sel.projsel{font-weight:600;max-width:60vw;background:rgba(255,255,255,.1);color:var(--on-brand);border-color:rgba(255,255,255,.22)}
 .sel.projsel option{color:initial;background:initial}
 .projtag{font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 6px}
-.brand .sub{color:var(--brand-sub);font-size:12px;padding-left:39px}
-.brand .sub a{color:inherit}
 .views{display:flex;gap:2px;background:rgba(0,0,0,.22);border-radius:8px;padding:2px}
 .views a{padding:4px 12px;border-radius:6px;color:var(--brand-sub);text-decoration:none;font-weight:500;font-size:13px}
 .views a:hover{color:var(--on-brand)}
 .views a[aria-current]{background:rgba(255,255,255,.15);color:var(--on-brand)}
 header.top :focus-visible{outline-color:var(--coral)}
-.actions-top{display:flex;gap:8px;align-items:center}
+.actions-top{display:flex;gap:8px;align-items:center;flex:none}
+.views{flex:none}
+.brand{flex:none}
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 11px;font-weight:500;font-size:13px;white-space:nowrap}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -204,13 +221,18 @@ dialog form{display:flex;flex-direction:column;gap:10px}
 
 @media (max-width:860px){
   /* Phones: keep the header and filters to a few short rows so the ticket list gets the screen. */
-  header.top{gap:8px;padding:8px 12px;margin:0 -12px}
+  header.top{gap:8px;padding:8px 12px;margin:0 -12px;flex-wrap:wrap}
   .wrap{padding:0 12px}
   .brand h1{font-size:17px}
-  .brandrow .mark{width:26px;height:26px}
-  .brand{width:100%}
-  .brand .sub{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:35px}
-  .views{flex:1;min-width:0}
+  .brand .mark{width:26px;height:26px}
+  .brand{flex:1 1 auto}
+  .brand .projsel{margin-left:auto;max-width:48vw}
+  /* Phones: the name and project, then how things stand, then the views and the actions. */
+  .status{order:3;width:100%;margin:-4px 0 0 27px}
+  .status summary{display:inline-block;max-width:100%;padding:2px 6px;font-size:12px}
+  .statuspop{left:-27px}
+  .views{order:4;flex:1;min-width:0}
+  .actions-top{order:5}
   .views a{flex:1;text-align:center;padding:4px 6px}
   .actions-top{gap:6px}
   .queuebar{gap:6px;padding:6px 8px}

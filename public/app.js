@@ -237,23 +237,41 @@ function renderProjects() {
   s.value = projectFilter;
   $("#pasteProject").innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
 }
-// One source's bit of the header: its kind, linked (its full name on hover), and how far it has been read.
-function sourceLine(s, i, all) {
+// "just now", "12 min ago", "3 h ago", "yesterday", or the date.
+function ago(iso) {
+  const t = Date.parse(iso || "");
+  if (!t) return "";
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
+  if (m < 48 * 60) return "yesterday";
+  return new Date(t).toLocaleDateString([], { day: "numeric", month: "short" });
+}
+// One source in the status popover: its kind (its full name, linked) and how far it has been read.
+function statusRow(s, all) {
   const twin = all.some((o) => o !== s && o.kind === s.kind);
   const label = `${SRC_LABEL[s.kind] || s.kind}${twin ? ` (${s.id})` : ""}`;
-  const link = s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.name)}">${esc(label)}</a>` : `<span title="${esc(s.name)}">${esc(label)}</span>`;
-  const where = s.upTo ? `up to #${s.upTo}` : s.syncedAt ? `synced ${new Date(s.syncedAt).toLocaleString()}` : "not synced yet";
-  return `${link} ${s.enabled ? where : "(off)"}`;
+  const name = s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name || label)}</a>` : esc(s.name || label);
+  const where = !s.enabled ? "off" : s.upTo ? `read up to #${s.upTo}` : s.syncedAt ? `synced ${ago(s.syncedAt)}` : "not synced yet";
+  return `<li><span class="srcbadge">${esc(label)}</span><span class="sname">${name}</span><span class="swhen">${esc(where)}</span></li>`;
 }
 function renderHeader() {
   renderProjects();
   const all = scoped();
   const open = all.filter((i) => !CLOSED.has(i.status)).length;
   const project = curProject();
-  const bits = [`${open} open of ${all.length}`];
-  if (project) bits.push(...project.sources.map(sourceLine));
-  else bits.push(`${projects.length} projects`);
-  $("#sub").innerHTML = (cfg?.demo ? `<span class="demotag" title="Made-up projects and feedback. Changes are thrown away when the demo stops.">Demo</span> ` : "") + bits.join(" · ");
+  // The header says how things stand in a few words; the popover has each source and the schedule.
+  const auto = job?.autoSync || cfg?.autoSync || {};
+  const last = auto.lastAt || job?.finishedAt;
+  $("#demoTag").hidden = !cfg?.demo;
+  $("#sub").textContent = [`${open} open of ${all.length}`, job.running ? "syncing…" : last ? `synced ${ago(last)}` : "not synced yet"].join(" · ");
+  $("#sub").title = last ? `Last sync ${new Date(last).toLocaleString()}` : "";
+  const shown = project ? [project] : projects;
+  $("#statusPop").innerHTML = shown.map((p) => `
+    ${shown.length > 1 ? `<h4>${esc(p.name)}</h4>` : ""}
+    <ul>${p.sources.map((s) => statusRow(s, p.sources)).join("") || `<li class="muted">No sources yet. Add them in <a href="#settings">Settings</a>.</li>`}</ul>`).join("") +
+    `<p class="muted">${last ? `Last sync ${esc(new Date(last).toLocaleString())}.` : "Not synced yet."} ${auto.nextAt ? `Next automatic sync ${esc(new Date(auto.nextAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}.` : `Automatic sync is off (<a href="#settings">Settings</a>).`}</p>`;
   const q = all.filter((i) => i.queued).length;
   $("#qn").textContent = q;
   $("#qlabel").textContent = `ticket${q === 1 ? "" : "s"} queued for ${hand().name}`;
@@ -603,6 +621,8 @@ document.addEventListener("change", async (e) => {
     }
   } catch (err) { toast(err.message); }
 });
+// The status popover closes when you click or tap anywhere else.
+document.addEventListener("click", (e) => { const st = $("#status"); if (st.open && !st.contains(e.target)) st.open = false; });
 document.addEventListener("input", (e) => {
   if (e.target.id === "q") renderList();
   if (e.target.id === "notes") {
