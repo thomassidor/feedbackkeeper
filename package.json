@@ -1,6 +1,6 @@
 {
   "name": "feedbackkeeper",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Local triage desk for feedback on your projects: reads forum topics, GitHub and GitLab issues, files them into tickets with the Claude CLI, and builds briefs for Claude Code.",
   "type": "module",
   "private": true,
