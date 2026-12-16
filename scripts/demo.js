@@ -54,7 +54,7 @@ function toMessage(e, when) {
   const source = project.sources.find((s) => s.id === e.s);
   const ctx = context(project, source, {}, quiet, store);
   const base = String(source.base || source.webBase || "").replace(/\/+$/, "");
-  const common = { author: e.author, date, updatedAt: date, text: e.text, images: [], triaged: false,
+  const common = { author: e.author, date, updatedAt: date, text: e.text, images: [], triaged: false, ...(e.votes ? { votes: e.votes } : {}),
     project: project.id, source: source.id, role: [source.developer].includes(e.author) ? "developer" : "reporter" };
   const kind = source.type.split("-")[0];
   if (source.type === "discourse-topic") {

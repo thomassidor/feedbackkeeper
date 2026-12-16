@@ -13,6 +13,9 @@ All notable changes are listed here. The format follows
 - **Release replies.** A release with shipped tickets can copy a reply for the forum or issue tracker
   where people asked: what shipped, grouped into bug fixes, changes and new features, with an
   @mention of who reported or asked for each one there.
+- **Most asked for.** A ticket counts the people who reported it or want it too, plus 👍 on its GitHub
+  issues and upvotes on GitLab ones; the list shows "3 asked" and can sort by it, or by newest.
+  "+1" and "me too" messages now go to their ticket instead of being skipped.
 - Data version 4: releases set before it count as set by hand. The desk upgrades `db.json` when it
   starts and keeps the old file as `db.json.v3.bak`.
 

@@ -45,6 +45,11 @@ function withImages(it) {
     return { ...im, local: file ? `/img/${file}` : null, path: file ? path.join(IMAGES, file) : null };
   }) };
 }
+// 👍 on a ticket's issues (GitHub, GitLab): people who want it without saying so. Counted from the cached
+// messages, so a re-read issue's new count shows at once.
+function votesOf(it) {
+  return (it.posts || []).reduce((n, p) => n + (store.message(p.key)?.votes || 0), 0);
+}
 function withOriginals(it) {
   const out = withImages(it);
   out.posts = (it.posts || []).map((p) => {
@@ -72,7 +77,7 @@ async function api(req, res, url) {
   if (parts[1] === "state" && m === "GET") {
     return send(res, 200, {
       // Tickets of a disabled project stay in db.json but aren't shown.
-      items: Object.values(store.db.items).filter((it) => projectById(it.project)).map(withImages),
+      items: Object.values(store.db.items).filter((it) => projectById(it.project)).map((it) => ({ ...withImages(it), votes: votesOf(it) })),
       job: jobSummary(),
       pending: pendingCount(),
       projects: PROJECTS.map((p) => ({ id: p.id, name: p.name, prefix: p.prefix, repoUrl: p.repoUrl, repoPath: p.repoPath, tagLabel: p.tagLabel,

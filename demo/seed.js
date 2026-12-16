@@ -141,7 +141,7 @@ export const HISTORY = [
   { p: "tidewatch", s: "github", n: 41, sub: 2, cid: 9188, author: "mira-builds", d: 30,
     text: "Shipped in 2.3.0: Settings → Units → Wave height.",
     t: { follow: true, gist: "Shipped in 2.3.0.", status: "done", threadStatus: "Released in 2.3.0." } },
-  { p: "tidewatch", s: "github", n: 44, author: "pixelpaddle", d: 9, title: "Map goes blank after rotating the phone (Android 15)",
+  { p: "tidewatch", s: "github", n: 44, author: "pixelpaddle", d: 9, votes: 5, title: "Map goes blank after rotating the phone (Android 15)",
     text: "Map goes blank after rotating the phone (Android 15)\n\nOpen the map, rotate to landscape, rotate back: the map is grey with only the spot pins. Pixel 8, Android 15, Tidewatch 2.3.0.",
     t: { gist: "Map turns grey after rotating twice on Android 15.", create: {
       type: "bug", area: "Map", tags: ["Map"], title: "Map goes blank after rotating the phone on Android 15", status: "open",
