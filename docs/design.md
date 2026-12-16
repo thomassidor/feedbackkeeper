@@ -54,7 +54,7 @@ Every text colour meets 4.5:1 on the panel and the page in both themes; the clos
 ## 4. Desk parts
 
 - **The header band** runs edge to edge in plum: the night mark, the name and the project picker, then a line saying what is open and how far each source has been read (the kind as a link, its full name on hover). On the right, the three views (Tickets, Releases, Settings) as a segmented control, Sync in coral and Add feedback outlined.
-- **The queue bar** sits under the band only while tickets are queued for the coding agent: the count, Open queue in Claude (or Cursor) as the one primary button (Copy, when the agent has no link), and the other ways out. It disappears when the queue is empty.
+- **The queue bar** sits under the band only while tickets are queued for the coding agent: the count, Open queue in Claude Code or Cursor as the one primary button (Copy, when the coding agent has no link), and the other ways out. It disappears when the queue is empty.
 - **The inbox** on the left: kind chips with counts, search, then the filters (folded behind a button on a phone). A ticket row has its kind colour as a 3 px left edge, the title, then a status pill, its tags and the source reference. A new ticket has a coral dot.
 - **The open ticket** on the right: kind, status and release as selects, the id in mono, the title, tags, where it came from, your notes for the coding agent, then what users reported, the state in the thread and the suggested task. Its actions stick to the bottom of the pane on a solid ground.
 - **Pills** are filled and soft for states that matter (Open, Done, Shipped) and with a hollow dot for ones that are out of your hands (Upstream, Won't do).

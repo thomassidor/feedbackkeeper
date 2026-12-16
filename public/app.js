@@ -243,7 +243,8 @@ function renderHeader() {
   $("#openQueue").textContent = `Open queue in ${handShort()}`;
   $("#openQueue").title = `Start a new ${hand().name} session with all queued tickets as one brief`;
   $("#copyQueue").title = `Copy all queued tickets as one brief for ${hand().name}`;
-  $("#syncBtn").title = `Fetch new feedback from every source, then triage it with ${triager()}`;
+  const nextAt = (job?.autoSync || cfg?.autoSync)?.nextAt;
+  $("#syncBtn").title = `Fetch new feedback from every source, then triage it with ${triager()}${nextAt ? `. Next automatic sync: ${new Date(nextAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`;
   $("#queueBar").hidden = !q;
   const b = $("#syncBtn");
   b.disabled = !!job.running; b.classList.toggle("busy", !!job.running);
@@ -380,6 +381,13 @@ function renderReleases() {
 let view = "tickets";
 function setView() {
   const was = view;
+  // A ticket's link (#t=tw-012, as in webhook messages): open it, then tidy the address.
+  const t = /^#t=(.+)$/.exec(location.hash);
+  if (t) {
+    const id = decodeURIComponent(t[1]);
+    history.replaceState(null, "", location.pathname + location.search);
+    if (items.has(id)) { if (projects.length > 1) projectFilter = "all"; sel = id; renderAll(true); }
+  }
   view = location.hash === "#releases" ? "releases" : location.hash === "#settings" ? "settings" : "tickets";
   $("#main").hidden = view !== "tickets";
   $("#releasesView").hidden = view !== "releases";
@@ -588,4 +596,13 @@ async function load() {
   renderAll();
   if (job.running) { openPanel(); renderJob(); poll(); }
 }
+// A sync the desk started on its own (Settings → Automatic sync): pick up its tickets when it's done.
+setInterval(async () => {
+  if (polling || document.hidden || !load.done) return;
+  try {
+    const j = await api("/api/sync");
+    if (j.running || (j.finishedAt && j.finishedAt !== job?.finishedAt)) poll();
+    else { job = j; renderHeader(); }
+  } catch {}
+}, 60_000);
 load().catch((e) => { $("#list").innerHTML = `<li class="empty">Couldn't reach the local server: ${esc(e.message)}</li>`; });

@@ -50,6 +50,7 @@ async function renderSettings() {
     ${draft ? projectEditor() : projectList()}
     ${triageCard()}
     ${handoffCard()}
+    ${autoCard()}
     ${tokenCard()}
     ${deskCard()}
   </div>`;
@@ -106,7 +107,7 @@ function projectEditor() {
         <label class="wide">Repository<input class="inp" name="repoUrl" autocomplete="off" placeholder="https://github.com/you/my-app">
           <small>Named in briefs and in the triage prompt.</small></label>
         <label class="wide">Local checkout<input class="inp mono" name="repoPath" autocomplete="off" placeholder="D:\\code\\my-app  or  ~/code/my-app">
-          <small>Where <b>Open in Claude Code</b> starts its session, on the computer you open the desk from. Also named in briefs.</small></label>
+          <small>Where <b>Open in Claude Code</b> starts a session, on the computer you open the desk from. Also named in briefs.</small></label>
         <label class="wide">What it is<textarea class="inp" name="about" rows="2" placeholder="a mobile app for tracking houseplants"></textarea>
           <small>One sentence for the triage agent: "You triage user feedback for ${esc(d.name || "My App")}, …"</small></label>
         <label class="wide">Tags<textarea class="inp" name="tags" rows="2" placeholder='the screen or feature it concerns (e.g. "Watering", "Reminders")'></textarea>
@@ -170,7 +171,7 @@ function triageCard() {
   const model = c.models[id] || "";
   return `<article class="card">
     <header class="cardhead"><h2>Triage</h2></header>
-    <p class="muted cardintro">${c.demo ? "In the demo a stand-in answers instead of an agent, so nothing is sent anywhere and nothing is used. The real desk runs the agent you pick here, on this computer." : `Triage runs <span class="mono">${esc(a.command || "(no command set)")}</span> (${esc(a.label)}) on this computer, ${AGENT_NOTE[id]}`}</p>
+    <p class="muted cardintro">${c.demo ? "In the demo a stand-in answers instead of an agent, so nothing is sent anywhere and nothing is used. The real desk runs the agent you pick here, on this computer." : `Triage runs <span class="mono">${esc(a.command || "(no command set)")}</span> (${esc(a.label)}) on this computer, ${AGENT_NOTE[id]}${c.detected && !agentPick ? ` ${esc(a.label)} is the one found here; pick another and save to change.` : ""}`}</p>
     <form id="triageForm" class="grid2">
       <label>Agent<select class="inp" name="agent" ${c.demo ? "disabled" : ""}>${c.agents.map((x) => `<option value="${esc(x.id)}" ${x.id === id ? "selected" : ""} ${x.available ? "" : "disabled"}>${esc(x.label)}${x.available ? "" : " (set agentCommand in config.json)"}</option>`).join("")}</select></label>
       <label>Model<input class="inp" name="model" list="modelList" autocomplete="off" value="${esc(model)}" placeholder="${esc(a.defaultModel || a.recommended || "the CLI's default")}">
@@ -200,6 +201,41 @@ function handoffCard() {
       </fieldset>
       <label>Its name<input class="inp" name="name" maxlength="40" autocomplete="off" value="${esc(h.own)}" placeholder="e.g. Codex"><small>For another agent: shown on the buttons, as in "Copy for Codex".</small></label>
       <div class="row2 wide"><button class="btn primary">Save</button></div>
+    </form>
+  </article>`;
+}
+
+// Automatic sync and webhooks: one form, kept in autoDraft until Save so a redraw doesn't lose what's typed.
+let autoDraft = null;
+const EVERY_LABEL = (m) => (m === 0 ? "Off" : m < 60 ? `Every ${m} minutes` : m === 60 ? "Every hour" : m === 1440 ? "Once a day" : `Every ${m / 60} hours`);
+const when = (iso) => { if (!iso) return ""; const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); };
+function autoCard() {
+  const a = S.autoSync, n = S.notify;
+  if (!autoDraft) autoDraft = { every: a.every, webhooks: n.webhooks.map((h) => ({ ...h })), events: [...n.events], manual: n.manual, deskUrl: n.deskUrl };
+  const d = autoDraft;
+  const fmt = (h, i) => `<select class="inp" data-h="format" data-i="${i}" aria-label="Format">${Object.entries(n.formats).map(([k, l]) => `<option value="${k}" ${h.format === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const hook = (h, i) => `<div class="hook">
+      <input class="inp mono" data-h="url" data-i="${i}" value="${esc(h.url)}" placeholder="https://hooks.slack.com/services/…" autocomplete="off" spellcheck="false" aria-label="Webhook address">
+      ${fmt(h, i)}
+      ${h.format === "json" ? `<input class="inp mono" data-h="secret" data-i="${i}" value="${esc(h.secret || "")}" placeholder="Secret (optional): signs each request" autocomplete="off" spellcheck="false" aria-label="Secret">` : ""}
+      <span class="hookbtns"><button type="button" class="btn" data-s="testHook" data-i="${i}">Send a test</button><button type="button" class="linkbtn" data-s="dropHook" data-i="${i}">Remove</button></span>
+    </div>`;
+  const status = a.every ? `${a.lastAt ? `Last sync ${when(a.lastAt)}. ` : ""}${a.nextAt ? `Next ${when(a.nextAt)}.` : ""}` : a.lastAt ? `Last sync ${when(a.lastAt)}.` : "";
+  return `<article class="card">
+    <header class="cardhead"><h2>Automatic sync</h2></header>
+    <p class="muted cardintro">While the desk runs, it can sync on its own and tell a chat or a script what came in.${S.triage.demo ? " The demo plays its messages back and sends nothing." : ""}</p>
+    <form id="autoForm" class="grid2">
+      <label>Sync<select class="inp" name="every">${a.choices.map((m) => `<option value="${m}" ${d.every === m ? "selected" : ""}>${EVERY_LABEL(m)}</option>`).join("")}</select><small>${esc(status) || "Counted from the last sync, yours or automatic."}</small></label>
+      <label>The desk's address<input class="inp mono" name="deskUrl" value="${esc(d.deskUrl)}" placeholder="http://nas.local:4321" autocomplete="off" spellcheck="false"><small>Optional: messages link to the tickets here.</small></label>
+      <fieldset class="wide hooks"><legend>Webhooks</legend>
+        ${d.webhooks.map(hook).join("") || `<p class="muted small">None yet. Slack, Mattermost, Google Chat and Discord take an incoming webhook's address; ntfy a topic's (https://ntfy.sh/your-topic); JSON goes to anything else (README, "Webhooks").</p>`}
+        ${d.webhooks.length < 5 ? `<button type="button" class="btn" data-s="addHook">Add a webhook</button>` : ""}
+      </fieldset>
+      <fieldset class="wide checks"><legend>Tell them about</legend>
+        ${Object.entries(n.eventLabels).map(([k, l]) => `<label class="check"><input type="checkbox" name="ev" value="${k}" ${d.events.includes(k) ? "checked" : ""}> <span>${esc(l)}</span></label>`).join("")}
+        <label class="check"><input type="checkbox" name="manual" ${d.manual ? "checked" : ""}> <span>Also after syncs you start yourself</span></label>
+      </fieldset>
+      <div class="row2 wide"><button class="btn primary">Save</button><span id="hookOut" class="small muted" role="status"></span></div>
     </form>
   </article>`;
 }
@@ -262,6 +298,18 @@ function showErr(msg) { const e = $("#formErr"); if (e) { e.textContent = msg; e
 document.addEventListener("change", (e) => {
   if (e.target.name === "agent" && e.target.closest("#triageForm")) { agentPick = e.target.value; renderSettings(); }
 });
+function readAuto(t) {
+  const f = $("#autoForm"); if (!f || !autoDraft) return;
+  if (t.dataset.h) autoDraft.webhooks[t.dataset.i][t.dataset.h] = t.value;
+  autoDraft.every = Number(f.elements.every.value);
+  autoDraft.deskUrl = f.elements.deskUrl.value;
+  autoDraft.events = [...f.querySelectorAll('input[name="ev"]:checked')].map((x) => x.value);
+  autoDraft.manual = f.elements.manual.checked;
+  // The secret field is only for JSON: redraw when the format changes.
+  if (t.dataset.h === "format") renderSettings();
+}
+document.addEventListener("change", (e) => { if (e.target.closest("#autoForm")) readAuto(e.target); });
+document.addEventListener("input", (e) => { if (e.target.closest("#autoForm")) readAuto(e.target); });
 document.addEventListener("input", (e) => {
   if (!draft || !e.target.closest("#projForm")) return;
   const t = e.target;
@@ -326,6 +374,18 @@ document.addEventListener("click", async (e) => {
         if (!confirm(`Delete ${draft.name}? It has no tickets or messages yet.`)) break;
         S = await api(`/api/projects/${encodeURIComponent(draft.id)}`, { method: "DELETE" });
         draft = null; await load(); renderSettings(); toast("Project deleted"); break;
+      case "addHook": autoDraft.webhooks.push({ url: "", format: "json", secret: "" }); renderSettings(); $(`[data-h="url"][data-i="${autoDraft.webhooks.length - 1}"]`)?.focus(); break;
+      case "dropHook": autoDraft.webhooks.splice(Number(b.dataset.i), 1); renderSettings(); break;
+      case "testHook": {
+        const h = autoDraft.webhooks[b.dataset.i], out = $("#hookOut");
+        if (!h.url.trim()) { toast("Put the webhook's address in first."); break; }
+        out.className = "small muted"; out.textContent = "Sending a test…";
+        try {
+          await api("/api/notify/test", { method: "POST", body: JSON.stringify({ webhook: h, deskUrl: autoDraft.deskUrl }) });
+          out.className = "small ok"; out.textContent = `Test sent to ${new URL(h.url).host}.`;
+        } catch (err) { out.className = "small bad"; out.textContent = err.message; }
+        break;
+      }
       case "resetPrompt": $("#triageForm").elements.prompt.value = S.triage.defaultPrompt; toast("Default instructions put back. Save to use them."); break;
       case "logout":
         await api("/api/logout", { method: "POST" });
@@ -364,6 +424,16 @@ document.addEventListener("submit", async (e) => {
       f.prompt.value = S.triage.prompt || S.triage.defaultPrompt;
       toast("Triage settings saved."); renderSettings(); load();
     } catch (err) { toast(err.message); }
+  }
+  if (e.target.id === "autoForm") {
+    e.preventDefault();
+    const d = autoDraft;
+    try {
+      await api("/api/settings/notify", { method: "PUT", body: JSON.stringify({ webhooks: d.webhooks, events: d.events, manual: d.manual, deskUrl: d.deskUrl }) });
+      S = await api("/api/settings/autosync", { method: "PUT", body: JSON.stringify({ every: d.every }) });
+      autoDraft = null;
+      toast(S.autoSync.every ? `Syncing ${EVERY_LABEL(S.autoSync.every).toLowerCase()}.` : "Automatic sync is off."); renderSettings(); load();
+    } catch (err) { const out = $("#hookOut"); if (out) { out.className = "small bad"; out.textContent = err.message; } toast(err.message); }
   }
   if (e.target.id === "handoffForm") {
     e.preventDefault();

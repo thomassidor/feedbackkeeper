@@ -14,6 +14,8 @@ import { AGENTS, agentName, agentStatus, home } from "./lib/agents.js";
 import { triageSettings } from "./lib/settings.js";
 import * as auth from "./lib/auth.js";
 import { demo } from "./lib/demo.js";
+import { saveAutoSync, startScheduler, status as autoSyncStatus } from "./lib/schedule.js";
+import { saveNotify, sendTest } from "./lib/notify.js";
 
 try { auth.startupCheck(); }
 catch (e) { console.error(e.message); process.exit(1); }
@@ -51,7 +53,7 @@ function withOriginals(it) {
   return out;
 }
 function jobSummary() {
-  return { running: job.running, startedAt: job.startedAt, finishedAt: job.finishedAt, error: job.error, result: job.result, log: job.log.slice(-200) };
+  return { running: job.running, auto: job.auto, startedAt: job.startedAt, finishedAt: job.finishedAt, error: job.error, result: job.result, log: job.log.slice(-200), autoSync: autoSyncStatus() };
 }
 
 // release: the version a ticket went into or is planned for. Only set by hand; triage never touches it.
@@ -74,7 +76,8 @@ async function api(req, res, url) {
       projects: PROJECTS.map((p) => ({ id: p.id, name: p.name, prefix: p.prefix, repoUrl: p.repoUrl, repoPath: p.repoPath, tagLabel: p.tagLabel,
         sources: p.sources.map((s) => ({ id: s.id, type: s.type, kind: kindOf(s.type), enabled: s.enabled !== false,
           ...SOURCE_TYPES[s.type].describe(s, store.db.sources[p.id]?.[s.id]) })) })),
-      config: { dataDir: DATA, imagesDir: IMAGES, model: triageSettings().model, agent: agentName(triageSettings()), demo: demo.on, handoff: handoffSettings() },
+      config: { dataDir: DATA, imagesDir: IMAGES, model: triageSettings().model, agent: demo.on ? "The stand-in" : agentName(triageSettings()), demo: demo.on,
+        handoff: handoffSettings(), autoSync: autoSyncStatus() },
     });
   }
 
@@ -197,6 +200,20 @@ async function api(req, res, url) {
     saveHandoff(await json(req));
     return send(res, 200, settingsView());
   }
+  if (parts[1] === "settings" && parts[2] === "autosync" && m === "PUT") {
+    saveAutoSync(await json(req));
+    return send(res, 200, settingsView());
+  }
+  if (parts[1] === "settings" && parts[2] === "notify" && m === "PUT") {
+    saveNotify(await json(req));
+    return send(res, 200, settingsView());
+  }
+  // The Test button: sends a made-up result to one webhook, saved or not.
+  if (parts[1] === "notify" && parts[2] === "test" && m === "POST") {
+    const b = await json(req);
+    try { return send(res, 200, await sendTest(b.webhook || {}, b.deskUrl)); }
+    catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "No answer in 10 seconds." : e.message }); }
+  }
   if (parts[1] === "projects" && parts[2] && !parts[3]) {
     if (m === "PUT") { saveProject(parts[2], await json(req), { busy: job.running }); return send(res, 200, settingsView()); }
     if (m === "DELETE") { deleteProject(parts[2], { busy: job.running }); return send(res, 200, settingsView()); }
@@ -270,6 +287,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(config.port, config.host, () => {
+  startScheduler();
   const where = config.host === "127.0.0.1" ? "localhost" : config.host === "0.0.0.0" ? "<this machine's address>" : config.host;
   console.log(`Feedbackkeeper running at http://${where}:${config.port}`);
   console.log(`Data folder: ${DATA}`);

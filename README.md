@@ -2,7 +2,7 @@
 
 <h1 align="center">Feedbackkeeper</h1>
 
-<p align="center">Feedback from your forums, issue trackers, app store reviews and Discord, sorted by a coding agent into bugs, changes and new features,<br>with a brief for Claude Code, Cursor, Codex or any other agent one click away.</p>
+<p align="center">Feedback from your forums, issue trackers, app store reviews and Discord, sorted by a coding agent into bugs, changes and new features,<br>with a brief for your coding agent one click away.</p>
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png"><img src="docs/images/desk.png" width="900" alt="The desk: a Tidewatch ticket open, with your notes for the coding agent, what users reported, the state of the thread and a suggested task; the inbox of tickets on the left"></picture></p>
 
@@ -10,7 +10,8 @@ Feedbackkeeper is a triage desk that runs on your own computer. For each of your
 
 - **One desk for every project**, each with its own sources, tickets, releases and repo.
 - **The agent does the sorting, you decide.** A status you set by hand stays; when a later post suggests a change ("fixed in the beta!"), the ticket asks you.
-- **Briefs for any coding agent**: your notes, the summary, a suggested task with acceptance criteria, the original messages and the local paths of their screenshots. **Open in Claude Code** (or **Open in Cursor**) starts a session with the brief typed in; for any other agent, copy or download it.
+- **Briefs for any coding agent**: your notes, the summary, a suggested task with acceptance criteria, the original messages and the local paths of their screenshots. Copy or download one for Codex, GitHub Copilot, Gemini CLI, Aider or whatever you use; with Claude Code or Cursor, **Open** starts a session with the brief typed in.
+- **Syncs on its own** as often as you like, and tells Slack, Discord, ntfy or any webhook what came in.
 - **Your data stays yours**: plain JSON files in `data/`, no account, no cloud, no dependencies to install. Triage uses your own agent's login.
 - **Releases**: tag tickets with a version and copy release notes grouped by kind.
 - Works in a browser on your computer, or on your phone with a password.
@@ -32,11 +33,13 @@ The demo is the real desk with three invented apps and their feedback, already t
 ## Requirements
 
 - Node.js 18 or newer
-- One of these installed and signed in, for triage (see "Triage agents"):
-  - [Claude Code](https://claude.com/claude-code) (`claude`), the default
+- A coding agent's CLI, installed and signed in, for triage (see "Triage agents"):
+  - [Claude Code](https://claude.com/claude-code) (`claude`)
   - the [Codex CLI](https://github.com/openai/codex) (`codex`)
   - [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`gemini`)
   - or a command of your own that reads a prompt and prints JSON
+
+  Until you pick one in **Settings → Triage**, the desk uses the first of these it finds on your computer.
 
 No `npm install` needed; there are no dependencies.
 
@@ -50,10 +53,41 @@ npm run sync         # or sync from the terminal instead of the Sync button
 Press **Sync** in the desk. It:
 
 1. Reads every source of every project (see "Projects and sources") and caches each new post, issue and comment in `data/messages.json`. A new source is read from the start, or from its `since` date.
-2. Sends untriaged messages to the triage agent (by default `claude -p --model sonnet`, with tools turned off) in batches of 25, and merges the answer into the tickets. Each project is triaged separately: the agent sees only that project's tickets, so a message can't end up on another project's ticket. A message the agent leaves out of its answer stays pending and goes out again on the next sync; after three misses it's marked triaged without a ticket, and the log names it.
+2. Sends untriaged messages to the triage agent (see "Triage agents"), which can't change anything on your computer, in batches of 25, and merges the answer into the tickets. Each project is triaged separately: the agent sees only that project's tickets, so a message can't end up on another project's ticket. A message the agent leaves out of its answer stays pending and goes out again on the next sync; after three misses it's marked triaged without a ticket, and the log names it.
 3. Downloads the images of the tickets into `data/images/`.
 
 A sync with a handful of new posts typically uses a few cents' worth of model usage at API prices. With Claude Code the log shows that estimate, which comes from the Claude CLI. If you're signed in with a subscription (a Claude plan, or a ChatGPT plan for Codex), nothing is charged: the usage counts toward your plan's limits. You only pay per call if the CLI uses an API key.
+
+## Automatic sync and webhooks
+
+**Settings → Automatic sync** has the desk sync on its own while it runs: every 15 minutes up to once a day, counted from the last sync (so pressing **Sync** pushes the next one back). If the desk was off when a sync was due, one runs a minute after it starts. An open desk picks up the new tickets by itself. Without the desk running, schedule `npm run sync` with cron or Task Scheduler instead.
+
+Webhooks hear what a sync brought: new tickets, new messages on tickets, status suggestions, and failed syncs (a source that fails is told once, not every sync while it lasts). By default only automatic syncs are told about; **Also after syncs you start yourself** adds yours. Up to five webhooks, each in one of these formats:
+
+| Format | Address | Sends |
+|---|---|---|
+| Slack, Mattermost or Google Chat | the channel's incoming webhook | a message with a line per ticket |
+| Discord | the channel's webhook (Server Settings → Integrations) | the same, with nobody pinged by what users wrote |
+| ntfy | a topic, like `https://ntfy.sh/your-long-secret-topic` | a push notification to your phone |
+| JSON | your own script, Zapier, n8n, Home Assistant… | everything, below |
+
+With **The desk's address** set (`http://nas.local:4321`), messages link to each ticket (`…/#t=ta-012`). **Send a test** posts a made-up ticket so you can see how it looks.
+
+The JSON format posts:
+
+```json
+{
+  "event": "sync", "auto": true, "startedAt": "2026-12-16T09:00:00.000Z", "finishedAt": "2026-12-16T09:00:41.000Z",
+  "title": "Feedbackkeeper: 1 new ticket, 1 ticket with new messages",
+  "created": [ { "id": "ta-012", "title": "Widget is blank after a restart", "type": "bug", "status": "open",
+                 "project": "myapp", "projectName": "My App", "source": "https://…", "url": "http://nas.local:4321/#t=ta-012" } ],
+  "updated": [ { "id": "ta-007", … } ],
+  "suggestions": [ { "id": "ta-003", …, "status": "planned", "suggested": "done" } ],
+  "failed": null, "problems": [], "desk": "http://nas.local:4321"
+}
+```
+
+`failed` is why a sync stopped, `problems` the sources that couldn't be read. Give the webhook a secret and each request carries `X-Feedbackkeeper-Signature: sha256=…`, the HMAC-SHA256 of the body with the secret, so your end can check it came from your desk. The **Test** button sends `"event": "test"`. A webhook that fails or doesn't answer in 10 seconds is noted in the sync log; it never stops a sync.
 
 ## Triage agents
 
@@ -114,7 +148,7 @@ It's all kept in `data/settings.json`, which you can also edit by hand while the
 A project has:
 
 - `id` (lowercase, never change it once there are tickets), `name`, and `prefix`, which starts its ticket ids (`ma-001`).
-- `repoUrl`, named in briefs and the triage prompt, and `repoPath`, your local checkout, where **Open in Claude Code** starts the session.
+- `repoUrl`, named in briefs and the triage prompt, and `repoPath`, your local checkout, where **Open** starts a Claude Code session (see "The brief for your coding agent").
 - `about`: one sentence on what the project is, and `tags`: what to tag its tickets with. Both go into the triage prompt. `tagLabel` is what the tags are called in the desk ("All areas").
 - `notes`: anything else the triage agent should know when it files this project's feedback (what users call things, what's out of scope, how you like tickets split). They're added to the end of its prompt.
 - `enabled: false` hides the project and stops its syncing; its tickets and messages are kept.
@@ -154,9 +188,9 @@ The picker next to the title switches between **All projects** and one project; 
 
 **Copy** (or the queue's **Copy**) produces markdown with your notes first, then the summary, thread status, suggested task, acceptance criteria, the **local paths of the images** (so the agent can open them), and every message's **original text**. **Download .md** saves the same as a file. Any coding agent can take it: paste it into Codex, GitHub Copilot, Gemini CLI, Aider or whatever you use, or point the agent at the file.
 
-**Settings → Coding agent** chooses what **Open** does and what the buttons say:
+**Settings → Coding agent** chooses what **Open** does and what the buttons say. Until you choose, it follows triage: Claude Code if triage runs there, otherwise copying for the triage agent ("Copy for Codex").
 
-- **Claude Code** (the default): **Open in Claude Code** (or **Open queue in Claude**) sends the brief straight to the Claude desktop app. A new Code session opens in `repoPath` with the brief typed in. The desktop app asks you to confirm the folder, then you check the brief and send it. The session uses whichever account the desktop app is signed in to.
+- **Claude Code**: **Open in Claude Code** (or **Open queue in Claude**) sends the brief straight to the Claude desktop app. A new Code session opens in `repoPath` with the brief typed in. The desktop app asks you to confirm the folder, then you check the brief and send it. The session uses whichever account the desktop app is signed in to.
 - **Cursor**: **Open in Cursor** puts the brief in Cursor's chat, through Cursor's prompt link. Cursor uses the window that's open, so open the project's folder there first.
 - **Another agent**, with its name ("Codex"): no **Open** button; **Copy for Codex** is the main one.
 
@@ -164,7 +198,9 @@ Each brief that's opened is also saved in `data/briefs/`. A brief too long for a
 
 ## Two accounts
 
-Triage runs through the agent's CLI, which uses the account it's signed in to. To pin triage to one account (say, your personal one) while the CLI stays signed in to another, give the desk its own config folder. For Claude Code:
+Triage runs through the agent's CLI, which uses the account it's signed in to. To pin triage to one account (say, your personal one) while the CLI stays signed in to another, give the desk its own config folder. Claude Code and the Codex CLI can do this.
+
+For Claude Code:
 
 1. Sign in once with that folder. In PowerShell, run the line below, type `/login`, sign in with the account you want, then exit:
    ```powershell
@@ -174,7 +210,7 @@ Triage runs through the agent's CLI, which uses the account it's signed in to. T
 
 Each sync logs the account it uses ("Claude: using you@example.com …"). If that folder isn't signed in, the sync stops before triaging and says how to sign in. With `configDir` set, `ANTHROPIC_API_KEY` and similar variables are ignored, so a key in your environment can't override the login.
 
-The Codex CLI works the same way with its home folder (`CODEX_HOME`): sign in once with `$env:CODEX_HOME = "$HOME\.codex-personal"; codex login`, then put the folder in **Settings → Triage → Codex home folder** (or `"codex": { "configDir": … }`). Gemini CLI has no such folder setting; it uses its own login or `GEMINI_API_KEY`.
+For the Codex CLI, the folder is its home folder (`CODEX_HOME`): sign in once with `$env:CODEX_HOME = "$HOME\.codex-personal"; codex login`, then put the folder in **Settings → Triage → Codex home folder** (or `"codex": { "configDir": … }`). Gemini CLI has no such folder setting; it uses its own login or `GEMINI_API_KEY`.
 
 ## Settings
 
@@ -185,7 +221,7 @@ Projects and sources are in `data/settings.json` (above). How the server runs is
 - `forgejo.token` (or `FORGEJO_TOKEN`): optional; reads private repos on Codeberg, Forgejo or Gitea. An access token with read access to issues and repositories is enough.
 - `discord.token` (or `DISCORD_TOKEN`): needed for Discord sources; see "Discord".
 - `googlePlay.serviceAccountFile` (or `GOOGLE_PLAY_SERVICE_ACCOUNT`): needed for Google Play sources, the path to a service account's JSON key; see "Google Play". App Store reviews need nothing.
-- `triage.agent` (`claude`, `codex`, `gemini` or `command`), `triage.batchSize` (messages per call) and each agent's `model` and `configDir` (see "Triage agents" and "Two accounts") are defaults: the Settings page sets them over these, in `data/settings.json` (`triage`). `CLAUDE_MODEL` in the environment wins for Claude Code. The agents' commands (`claude.command`, `codex.command`, `gemini.command`, `agentCommand`) and `triage.timeoutSeconds` can only be set here, not from a browser. (Older config files had `claude.batchSize` and `claude.timeoutSeconds`; they still work.)
+- `triage.agent` (`claude`, `codex`, `gemini`, `command`, or `auto`, the default: the first CLI found), `triage.batchSize` (messages per call) and each agent's `model` and `configDir` (see "Triage agents" and "Two accounts") are defaults: the Settings page sets them over these, in `data/settings.json` (`triage`). `CLAUDE_MODEL` in the environment wins for Claude Code. The agents' commands (`claude.command`, `codex.command`, `gemini.command`, `agentCommand`) and `triage.timeoutSeconds` can only be set here, not from a browser. (Older config files had `claude.batchSize` and `claude.timeoutSeconds`; they still work.)
 - The triage instructions, what the agent is told to do with each batch of messages, are on the Settings page's Triage card. Change them there (`{project}` becomes the project's name, `{tags}` its tags) or put the default back with **Default instructions**. They're saved as `triage.prompt` in `data/settings.json` only while they differ from the default. Each project's name, description, your usernames, its notes, the tickets and the new messages are always added around them, and the answer's shape (bug, change or feature, the statuses, the fields) is fixed by a JSON schema, so instructions can steer the agent but can't break the desk. They apply to new syncs; filed tickets stay as they are.
 - `port`: 4321 by default. `host` (or `HOST`): `127.0.0.1` by default, so only this computer can open the desk; `0.0.0.0` opens it to the network, which needs a password (below).
 - `password.hash` (or `FEEDBACKKEEPER_PASSWORD_HASH`), `hosts`: see "Other devices".
@@ -228,18 +264,27 @@ The desk itself speaks plain HTTP. On a home network that's usually fine; anywhe
 
 ## Docker
 
-The image has the desk and the Claude CLI. (For Codex or Gemini CLI, build on it: `FROM` this image, `RUN npm install -g @openai/codex` or `@google/gemini-cli`, and sign in the same way.) With Docker Compose, from a checkout:
+The image has the desk and the CLIs of Claude Code, Codex and Gemini CLI. To build it with only the ones you use, set `AGENT_CLIS` in `compose.yaml` (or `docker build --build-arg AGENT_CLIS=codex .`). With Docker Compose, from a checkout:
 
 ```sh
 docker compose up -d                              # the desk on http://localhost:4321
-docker compose exec -it feedbackkeeper claude     # once: type /login, sign in, then /exit
 ```
 
-The Claude login is kept in the `claude` volume, the desk's data in the `data` volume; back the data up with `docker compose cp feedbackkeeper:/data ./feedbackkeeper-backup`. Instead of `/login`, you can run `claude setup-token` on any computer with Claude Code and put the token in a `.env` file next to `compose.yaml` as `CLAUDE_CODE_OAUTH_TOKEN=…`; the other tokens go there too (`GITHUB_TOKEN`, `GITLAB_TOKEN`, `FORGEJO_TOKEN`, `DISCORD_TOKEN`). For Google Play, mount the key file into the container and set `GOOGLE_PLAY_SERVICE_ACCOUNT` to its path inside it.
+Then sign your agent in once, inside the container:
+
+```sh
+docker compose exec -it feedbackkeeper codex login --device-auth    # Codex: open the link, enter the code
+docker compose exec -it feedbackkeeper claude                       # Claude Code: type /login, sign in, then /exit
+docker compose exec -it feedbackkeeper gemini                       # Gemini CLI: pick how to sign in, then /quit
+```
+
+The logins are kept in the `agents` volume, the desk's data in the `data` volume; back the data up with `docker compose cp feedbackkeeper:/data ./feedbackkeeper-backup`. Instead of signing in inside the container, you can put a key or token in a `.env` file next to `compose.yaml`: `CLAUDE_CODE_OAUTH_TOKEN=…` (from `claude setup-token` on any computer with Claude Code) or `GEMINI_API_KEY=…`; for Codex with an API key, run `docker compose exec feedbackkeeper sh -c 'printenv OPENAI_API_KEY | codex login --with-api-key'` with the key in `.env`. The other tokens go there too (`GITHUB_TOKEN`, `GITLAB_TOKEN`, `FORGEJO_TOKEN`, `DISCORD_TOKEN`). For Google Play, mount the key file into the container and set `GOOGLE_PLAY_SERVICE_ACCOUNT` to its path inside it.
 
 `compose.yaml` publishes the port on `127.0.0.1` only, so no password is needed. To use the desk from other devices, make a password hash (`docker compose run --rm feedbackkeeper npm run password`), put it in `.env` as `FEEDBACKKEEPER_PASSWORD_HASH=scrypt:…`, remove `FEEDBACKKEEPER_NO_PASSWORD` from `compose.yaml` and publish the port as `"4321:4321"` (see "Other devices").
 
-In a container, **Open in Claude Code** still opens the Claude desktop app on the computer you're browsing from, in the project's local checkout. A brief's image paths, and the file a long brief is saved to, are inside the container, though, so Claude Code on your computer can't open them; short briefs and the original messages come through whole.
+In a container, **Open in Claude Code** and **Open in Cursor** still open the app on the computer you're browsing from, in the project's local checkout. A brief's image paths, and the file a long brief is saved to, are inside the container, though, so the agent on your computer can't open them; short briefs and the original messages come through whole. Copy or **Download .md** works the same for any agent.
+
+(Version 0.1.0's image kept the Claude login in a `claude` volume; it's now `agents`, so sign in once more after updating.)
 
 ## Testing
 
@@ -248,7 +293,7 @@ npm test                                   # offline: fake sources and agent CLI
 npm run demo                               # the desk on made-up data (demo/seed.js), deleted when it stops
 npm run sync:sandbox                       # a real sync on a copy of data/ in sandbox/ (data/ is never touched)
 npm run sync:sandbox -- --fresh            # throw the sandbox away and copy data/ again
-npm run sync:sandbox -- --fake-claude      # real fetches, but test/fake-claude stands in for Claude (no Claude usage)
+npm run sync:sandbox -- --fake-claude      # real fetches, but test/fake-claude stands in for the agent (no model usage)
 ```
 
 `sync.js` also takes `--no-forum`, `--no-github`, `--no-gitlab`, `--no-forgejo`, `--no-appstore`, `--no-googleplay`, `--no-discord` and `--no-images`, and the sandbox passes them on. The tests use their own config file; `FEEDBACKKEEPER_CONFIG` points the desk at any config file instead of `config.json`. In PowerShell, call `node test/sandbox-sync.js --fresh` directly, since PowerShell drops the `--` npm needs. Set `FEEDBACKKEEPER_DATA` to point the desk or a sync at any other data folder.
@@ -267,6 +312,7 @@ lib/images.js       image downloads          lib/triage.js   the triage prompt, 
 lib/agents.js       the triage agents: Claude Code, Codex, Gemini CLI, your own command
 lib/spawn.js        starting a CLI the same way on every system
 lib/sync.js         one sync run             lib/store.js    JSON storage and data upgrades
+lib/schedule.js     automatic sync           lib/notify.js   webhooks after a sync
 public/             the desk UI, with its fonts (public/fonts/) and favicon
 assets/brand/       the marks, see docs/design.md
 docs/               design.md (the look), identity.html (its visual target), images/ (screenshots of the demo)

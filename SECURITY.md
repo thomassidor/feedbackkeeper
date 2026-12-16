@@ -21,7 +21,8 @@ It assumes:
 - **Everyone who can open it can do everything**: read and edit tickets, change projects and
   sources, and run a sync, which runs the triage agent's CLI (Claude Code, Codex, Gemini CLI or your own
   command) on the desk's computer with your login. Which agent runs can be picked in the browser;
-  the commands themselves can only be set in `config.json`.
+  the commands themselves can only be set in `config.json`. They can also set webhooks, so the
+  desk posts to any address they choose.
 
 ## How it protects itself
 
@@ -43,6 +44,11 @@ It assumes:
   the agent you picked, through its CLI, as the account the CLI is signed in to: Claude Code with
   its tools turned off, Codex in a read-only sandbox, Gemini CLI in plan mode, or your own command
   (which gets what it's given; what it does with it is up to it). Images aren't sent.
+- **Your webhooks**, if you set any (Settings → Automatic sync): after a sync, the new tickets'
+  ids, titles, kinds, statuses and projects, the address of the post each came from, and why a
+  sync failed. Not the messages themselves. A webhook's address is often its key (Slack and Discord
+  webhook URLs let anyone holding them post); it's kept in `data/settings.json`, so keep that file
+  and its backups private. What users wrote is escaped, so a title can't ping a channel.
 - **Nothing else.** No analytics, no update checks.
 
 `data/` holds what people wrote, as fetched (public posts and issues, and anything pasted in), and

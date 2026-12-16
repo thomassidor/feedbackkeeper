@@ -174,3 +174,15 @@ test("older settings still work, the agent is chosen and checked, and hand-offs 
     server.kill();
   }
 });
+
+test("with no agent chosen, triage uses the first CLI found on this computer, and hand-offs follow it", () => {
+  const dir = dataWithMessages();
+  const { code, out, messages } = sync(dir, { claude: { command: path.join(dir, "no-such-claude") }, codex: { command: fake } });
+  assert.equal(code, 0, out);
+  assert.match(out, /Codex: triaging Test App messages 1–2 of 2/);
+  assert.ok(allTriaged(messages));
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e",
+    'const a = await import("./lib/admin.js"); const v = a.settingsView(); console.log(JSON.stringify([v.triage.agent, v.triage.detected, v.handoff.target, v.handoff.name]));'],
+    { cwd: ROOT, encoding: "utf8", env: env(dir, { claude: { command: path.join(dir, "no-such-claude") }, codex: { command: fake } }) });
+  assert.deepEqual(JSON.parse(r.stdout), ["codex", true, "other", "Codex"], r.stderr);
+});

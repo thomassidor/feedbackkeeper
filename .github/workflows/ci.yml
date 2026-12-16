@@ -24,7 +24,7 @@ jobs:
       # No npm install: there are no dependencies.
       - run: npm test
 
-  # The image builds, starts, answers, and has the Claude CLI. Not published from here.
+  # The image builds, starts, answers, and has the agents' CLIs. Not published from here.
   image:
     runs-on: ubuntu-latest
     steps:
@@ -33,7 +33,7 @@ jobs:
         run: docker build -t feedbackkeeper:ci .
       - name: Smoke test
         run: |
-          docker run --rm feedbackkeeper:ci claude --version
+          docker run --rm feedbackkeeper:ci sh -c 'claude --version && codex --version && gemini --version'
           docker run -d --name fk -p 127.0.0.1:4321:4321 -e FEEDBACKKEEPER_NO_PASSWORD=1 feedbackkeeper:ci
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:4321/api/state >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:4321/api/state | grep -q '"projects":\[\]'
