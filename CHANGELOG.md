@@ -6,6 +6,13 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **An overview to start from.** The desk opens on **Overview**: a card for each project with its open
+  tickets, how many are new this week, need info or are planned, the open ones by kind, the three most
+  asked for, the next release and what's left of it, the last one shipped, and when its sources were
+  last read. A kind, a ticket or the project's name opens it in the Tickets view, which moves to
+  `/#tickets`; ticket links (`#t=…`) still work.
+- On a phone the header's views get a row of their own, with Add feedback and Sync beside the status.
+
 ## [0.3.1] - 2026-12-16
 
 - **A tidier header.** One row on a computer: the name, the project, a short status ("6 open of 10 ·

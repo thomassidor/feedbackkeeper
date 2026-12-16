@@ -8,7 +8,7 @@
 
 Feedbackkeeper is a triage desk that runs on your own computer. For each of your projects it reads where people talk about it (Discourse forum topics, categories or tags; GitHub issues and Discussions; GitLab, Codeberg, Forgejo and Gitea issues; App Store and Google Play reviews; Discord channels), keeps the original posts and images on your disk, and has a coding agent's CLI file every new message: a new ticket, or a reply added to the ticket it's about. Claude Code, the Codex CLI, Gemini CLI or a command of your own can do the triage. You add your notes, tag releases, and hand a ticket (or a queue of them) to your coding agent with everything it needs.
 
-- **One desk for every project**, each with its own sources, tickets, releases and repo.
+- **One desk for every project**, each with its own sources, tickets, releases and repo, and an **overview** to start from: what's open in each, what's new, what people ask for most and the next release.
 - **The agent does the sorting, you decide.** A status you set by hand stays; when a later post suggests a change ("fixed in the beta!"), the ticket asks you.
 - **Briefs for any coding agent**: your notes, the summary, a suggested task with acceptance criteria, the original messages and the local paths of their screenshots. Copy or download one for Codex, GitHub Copilot, Gemini CLI, Aider or whatever you use; with Claude Code or Cursor, **Open** starts a session with the brief typed in.
 - **Syncs on its own** as often as you like, and tells Slack, Discord, ntfy or any webhook what came in.
@@ -23,6 +23,10 @@ npm run demo         # made-up projects and feedback on http://localhost:4330
 ```
 
 The demo is the real desk with three invented apps and their feedback, already triaged. **Sync** plays back a few new messages, and **Add feedback** files whatever you paste. No agent is asked (a stand-in answers), nothing reaches the network, and everything is thrown away when you stop it. The screenshots here are of the demo.
+
+<p align="center">
+  <img src="docs/images/overview.png" width="900" alt="The overview: a card each for Tidewatch, Pocketplan and Shelfie with their open tickets, what's new this week, the open ones by kind, the three most asked for and the next release">
+</p>
 
 <p align="center">
   <img src="docs/images/releases.png" width="330" alt="The Releases page: Tidewatch 2.4.0 with two new features to do, and 2.3.0 shipped with its bug fixes and change">
@@ -172,7 +176,9 @@ A review's rating, app version and device go to the triage agent with its text. 
 
 Pointing a source somewhere else (another topic, category, tag, repo, app, channel or forum) starts its progress over: the new place is read from the start (or from `since`). Changing `labels` or `pullRequests` applies to issues that change from then on.
 
-The picker next to the title switches between **All projects** and one project; the desk remembers the choice. It scopes the list, the filters, the Releases view, the queue and the header's status (open tickets and the last sync; tap it to see how far each source has been read). In **All projects**, every ticket shows its project.
+The desk opens on the **Overview**: a card for each project with its open tickets (how many, new in the last 7 days, waiting for information, planned), the open ones by kind, the three most asked for, the next release and how many of its tickets are left, the last one shipped, and when its sources were last read. A kind, a ticket or the project's name opens it among that project's tickets; **Releases** opens its releases. The overview always covers every project.
+
+The picker next to the title switches between **All projects** and one project; the desk remembers the choice. It scopes the Tickets view, the filters, the Releases view, the queue and the header's status (open tickets and the last sync; tap it to see how far each source has been read). In **All projects**, every ticket shows its project.
 
 - Releases belong to a project, so My App 1.2.0 and another project's 1.2.0 are separate releases.
 - A coding session works in one repo, so **Open queue** needs the queue to hold one project's tickets: pick that project at the top first. Copy and download work for a mixed queue; the brief names each ticket's project.

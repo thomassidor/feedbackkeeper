@@ -10,10 +10,11 @@ How they were taken, so new ones match:
   Light theme, except `desk-dark.png`.
 - `desk.png`, `desk-dark.png`: Tidewatch picked at the top, **Show done** on, the ticket "Home
   screen widget with the next high and low tide" open.
+- `overview.png`: the page the demo opens on, cropped to 720 px high.
 - `releases.png`: Releases, Tidewatch, cropped to 720 px high.
 - `settings.png`: Settings, All projects, cropped to 760 px high, so the data folder (a temporary
   path) isn't in it.
-- `phone.png`: the ticket list, All projects.
+- `phone.png`: Tickets (`/#tickets`), All projects.
 
 Nothing private belongs in them: no real feedback, names, paths or addresses.
 
@@ -21,6 +22,7 @@ Nothing private belongs in them: no real feedback, names, paths or addresses.
 |---|---|---|
 | `desk.png` | A ticket open, the inbox beside it | README |
 | `desk-dark.png` | The same in dark mode | README (GitHub's dark theme) |
+| `overview.png` | The overview: a card per project | README |
 | `releases.png` | The Releases page | README |
 | `settings.png` | Settings: the projects and their sources | README |
 | `phone.png` | The list on a phone | README |
