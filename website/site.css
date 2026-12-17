@@ -59,6 +59,7 @@ img{max-width:100%;height:auto}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:20px}
 .screens{display:grid;gap:20px;grid-template-columns:1fr 1fr 0.42fr;align-items:start}
+.screens .wide{grid-column:1/-1}
 .screens img{display:block;border-radius:10px;border:1px solid var(--line)}
 figure{margin:0}
 figcaption{color:var(--muted);font-size:14px;margin-top:8px}
