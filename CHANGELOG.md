@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **A way back from a project's settings.** The editor has **← All projects** at the top, and
+  **Settings** in the header takes you back to the list too. Both ask first if you'd lose changes.
+- Settings, like the overview, is about the whole desk: the project picker is hidden there (it did
+  nothing), and the header counts every project.
+
 ## [0.4.0] - 2026-12-16
 
 - **An overview to start from.** The desk opens on **Overview**: a card for each project with its open

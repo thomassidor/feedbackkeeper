@@ -38,7 +38,11 @@ async function api(path, opts = {}) {
 const projectById = (id) => projects.find((p) => p.id === id) || { id, name: id, tagLabel: "tags", sources: [] };
 const projectOf = (it) => projectById(it.project);
 const curProject = () => (projectFilter === "all" ? null : projectById(projectFilter));
-const inProject = (it) => projectFilter === "all" || view === "overview" || it.project === projectFilter;
+// The overview and the settings page are about the whole desk: no project picker, every project counted.
+const deskWide = () => view === "overview" || view === "settings";
+// The project the header, the status and the queue are about: the picked one, or none on a desk-wide page.
+const pickedProject = () => (deskWide() ? null : curProject());
+const inProject = (it) => projectFilter === "all" || deskWide() || it.project === projectFilter;
 const scoped = () => [...items.values()].filter(inProject);
 const multi = () => projects.length > 1 && projectFilter === "all";
 const kindOfPost = (p) => p.kind || "pasted";
@@ -232,7 +236,7 @@ function renderList() {
 }
 function renderProjects() {
   const s = $("#projectSel");
-  s.hidden = projects.length < 2 || view === "overview";
+  s.hidden = projects.length < 2 || deskWide();
   s.innerHTML = (projects.length > 1 ? `<option value="all">All projects</option>` : "") +
     projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${[...items.values()].filter((it) => it.project === p.id && !CLOSED.has(it.status)).length})</option>`).join("");
   s.value = projectFilter;
@@ -261,7 +265,7 @@ function renderHeader() {
   renderProjects();
   const all = scoped();
   const open = all.filter((i) => !CLOSED.has(i.status)).length;
-  const project = curProject();
+  const project = pickedProject();
   // The header says how things stand in a few words; the popover has each source and the schedule.
   const auto = job?.autoSync || cfg?.autoSync || {};
   const last = auto.lastAt || job?.finishedAt;
@@ -667,9 +671,9 @@ document.addEventListener("click", async (e) => {
       case "queueOne": await patch(it.id, { queued: !it.queued }); toast(it.queued ? "Removed from queue" : "Added to handoff queue"); renderAll(); break;
       case "markOne": await patch(it.id, { handedOffAt: it.handedOffAt ? null : new Date().toISOString() }); renderAll(); break;
       case "copyQueue": await flushNotes(); await copy(briefMd(await queuedDetails())); break;
-      case "dlQueue": await flushNotes(); download(`${curProject()?.id || "feedback"}-handoff-${new Date().toISOString().slice(0, 10)}.md`, briefMd(await queuedDetails())); break;
-      case "doneQueue": { const r = await api("/api/queue/handoff", { method: "POST", body: JSON.stringify({ project: curProject()?.id }) }); await load(); toast(`Marked ${r.changed} ticket(s) handed off`); break; }
-      case "clearQueue": { const r = await api("/api/queue/clear", { method: "POST", body: JSON.stringify({ project: curProject()?.id }) }); await load(); toast(`Cleared ${r.changed} ticket(s) from the queue`); break; }
+      case "dlQueue": await flushNotes(); download(`${pickedProject()?.id || "feedback"}-handoff-${new Date().toISOString().slice(0, 10)}.md`, briefMd(await queuedDetails())); break;
+      case "doneQueue": { const r = await api("/api/queue/handoff", { method: "POST", body: JSON.stringify({ project: pickedProject()?.id }) }); await load(); toast(`Marked ${r.changed} ticket(s) handed off`); break; }
+      case "clearQueue": { const r = await api("/api/queue/clear", { method: "POST", body: JSON.stringify({ project: pickedProject()?.id }) }); await load(); toast(`Cleared ${r.changed} ticket(s) from the queue`); break; }
       case "syncBtn": await api("/api/sync", { method: "POST", body: "{}" }); openPanel(); poll(); break;
       case "fillReleases":
         await api("/api/releases/fill", { method: "POST", body: JSON.stringify(projectFilter === "all" ? {} : { project: projectFilter }) });

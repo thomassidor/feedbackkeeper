@@ -12,7 +12,7 @@ How they were taken, so new ones match:
   screen widget with the next high and low tide" open.
 - `overview.png`: the page the demo opens on, cropped to 720 px high.
 - `releases.png`: Releases, Tidewatch, cropped to 720 px high.
-- `settings.png`: Settings, All projects, cropped to 760 px high, so the data folder (a temporary
+- `settings.png`: Settings, cropped to 760 px high, so the data folder (a temporary
   path) isn't in it.
 - `phone.png`: Tickets (`/#tickets`), All projects.
 

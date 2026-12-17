@@ -3,6 +3,7 @@
 
 let S = null;          // GET /api/settings
 let draft = null;      // the project being edited: a copy, with isNew for one that isn't saved yet
+let draftStart = "";   // the draft as it was opened, to tell whether leaving it loses changes
 let found = null;      // a checked source, waiting for "Add source"
 let checking = false;
 
@@ -18,13 +19,18 @@ async function loadSettings() { S = await api("/api/settings"); }
 
 function newDraft() {
   draft = { isNew: true, id: "", name: "", prefix: "", repoUrl: "", repoPath: "", about: "", tags: "", tagLabel: "", notes: "", enabled: true, sources: [], tickets: 0, usedSourceIds: [], readFrom: {} };
-  found = null;
+  draftStart = JSON.stringify(draft); found = null;
 }
 function editDraft(id) {
   const p = S.projects.find((x) => x.id === id);
   draft = JSON.parse(JSON.stringify(p));
   draft.sources.forEach((s) => { if (Array.isArray(s.labels)) s.labels = s.labels.join(", "); });
-  found = null;
+  draftStart = JSON.stringify(draft); found = null;
+}
+// Back to the list of projects, asking first if that drops changes. False if you'd rather stay.
+function closeDraft() {
+  if ((found || JSON.stringify(draft) !== draftStart) && !confirm(draft.isNew ? "Drop this new project?" : `Drop your changes to ${draft.name || "this project"}?`)) return false;
+  draft = null; found = null; return true;
 }
 // The id for a source being added: its old id if it was here before (so its messages aren't read again),
 // else a free one (forum, forum-2, …) that no older messages of this project use.
@@ -97,6 +103,7 @@ function sourceRow(s, i) {
 function projectEditor() {
   const d = draft, locked = !d.isNew && d.tickets > 0;
   return `<article class="card">
+    ${S.projects.length ? `<button type="button" class="linkbtn back" data-s="cancelEdit">← All projects</button>` : ""}
     <header class="cardhead"><h2>${d.isNew ? (S.projects.length ? "New project" : "Set up your first project") : `Edit ${esc(d.name)}`}</h2></header>
     ${d.isNew && !S.projects.length ? `<p class="cardintro">Feedbackkeeper reads feedback from your project's forum threads and issue trackers, has a coding agent (Claude Code, Codex, Gemini CLI or your own) file it as bugs, changes and new features, and writes briefs for the coding agent you work with. Start with the project and where its feedback comes from.</p>` : ""}
     <form id="projForm" class="pform" novalidate>
@@ -336,6 +343,10 @@ document.addEventListener("keydown", (e) => {
 });
 
 document.addEventListener("click", async (e) => {
+  // Settings in the header, clicked on the settings page while a project is open: back to the list.
+  if (e.target.closest("#viewSettings") && view === "settings" && draft && S.projects.length) {
+    e.preventDefault(); if (closeDraft()) { renderSettings(); window.scrollTo(0, 0); } return;
+  }
   if (!e.target.closest("#settingsView")) return;
   const edit = e.target.closest("[data-edit]");
   if (edit) { editDraft(edit.dataset.edit); renderSettings(); return; }
@@ -351,7 +362,7 @@ document.addEventListener("click", async (e) => {
   try {
     switch (b.dataset.s) {
       case "newProject": newDraft(); renderSettings(); break;
-      case "cancelEdit": draft = null; found = null; renderSettings(); break;
+      case "cancelEdit": if (closeDraft()) renderSettings(); break;
       case "checkSrc": {
         const url = $("#srcUrl").value.trim();
         if (!url) { showErr("Paste a link first."); break; }
