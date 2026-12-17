@@ -20,9 +20,9 @@ Nothing private belongs in them: no real feedback, names, paths or addresses.
 
 | File | Shows | Used in |
 |---|---|---|
-| `desk.png` | A ticket open, the inbox beside it | README |
-| `desk-dark.png` | The same in dark mode | README (GitHub's dark theme) |
-| `overview.png` | The overview: a card per project | README |
-| `releases.png` | The Releases page | README |
-| `settings.png` | Settings: the projects and their sources | README |
-| `phone.png` | The list on a phone | README |
+| `desk.png` | A ticket open, the inbox beside it | README, website |
+| `desk-dark.png` | The same in dark mode | README (GitHub's dark theme), website (dark mode) |
+| `overview.png` | The overview: a card per project | README, website |
+| `releases.png` | The Releases page | README, website |
+| `settings.png` | Settings: the projects and their sources | README, website |
+| `phone.png` | The list on a phone | README, website |

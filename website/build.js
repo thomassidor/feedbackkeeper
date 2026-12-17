@@ -20,6 +20,7 @@ export const FILES = {
   "mark-night.svg": "assets/brand/mark-night.svg",
   "images/desk.png": "docs/images/desk.png",
   "images/desk-dark.png": "docs/images/desk-dark.png",
+  "images/overview.png": "docs/images/overview.png",
   "images/releases.png": "docs/images/releases.png",
   "images/settings.png": "docs/images/settings.png",
   "images/phone.png": "docs/images/phone.png",
