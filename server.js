@@ -312,6 +312,8 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.startsWith("/api/")) return send(res, 401, { error: "Log in first.", login: true });
       return send(res, 303, "", "text/plain", { Location: "/login" + (url.pathname === "/" ? "" : `?next=${encodeURIComponent(url.pathname + url.search)}`) });
     }
+    const renewed = auth.renewCookie(req);
+    if (renewed) res.setHeader("Set-Cookie", renewed);
     if (url.pathname === "/login") return serveFile(res, path.join(PUBLIC, "login.html"));
     if (url.pathname.startsWith("/api/")) return await api(req, res, url);
     if (url.pathname.startsWith("/img/")) {

@@ -5,10 +5,12 @@ an issue first, so we can agree on the approach before you spend time on it.
 
 ## Setting up
 
-You need Node.js 18 or newer and git. There is nothing to install: Feedbackkeeper has no
-dependencies.
+You need Node.js 22.13 or newer and git. Feedbackkeeper has one dependency,
+[keeperkit](https://github.com/thomassidor/keeperkit) (ours, with no dependencies of its own), so run
+`npm install` once.
 
 ```sh
+npm install      # once: keeperkit
 npm run demo     # the desk on made-up data, at http://localhost:4330
 npm test         # every test, offline: fake sources, and fake Claude, Codex and Gemini CLIs
 npm start        # the real desk, on your own data/ (http://localhost:4321)
@@ -35,8 +37,9 @@ the rules that matter most.
 - Write or update the tests first, then the code. `npm test` must pass on Linux and Windows.
 - One concern per commit, in [Conventional Commits](https://www.conventionalcommits.org/) style:
   `feat(sources): …`, `fix(triage): …`, `docs: …`.
-- No dependencies. The desk is plain Node and plain browser JavaScript on purpose, so it runs
-  anywhere Node does with nothing to install. If you think one is needed, say why in an issue first.
+- No dependencies beyond keeperkit. The desk is plain Node and plain browser JavaScript on purpose, so it
+  runs anywhere Node does. What several of our apps need (running the agents' CLIs, passwords, sessions)
+  goes into keeperkit instead. If you think another one is needed, say why in an issue first.
 - A change to the data in `data/` needs an upgrade in `lib/store.js` (bump the version, keep a
   backup of the old files) and a test that upgrades old data.
 - Never commit secrets or real feedback: tokens belong in `config.json` (gitignored) or the

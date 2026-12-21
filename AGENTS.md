@@ -6,8 +6,8 @@ them too; [CONTRIBUTING.md](CONTRIBUTING.md) says the same things for humans.
 
 Feedbackkeeper is a local triage desk: it reads feedback from forums, issue trackers, app store
 reviews and Discord, has a coding agent's CLI (Claude Code, Codex, Gemini CLI or your own command)
-file it into tickets, on a schedule or on demand, and builds briefs for whichever coding agent you use. Plain Node.js (18+) and plain
-browser JavaScript, **no dependencies**. Read [README.md](README.md) before you change behaviour.
+file it into tickets, on a schedule or on demand, and builds briefs for whichever coding agent you use. Plain Node.js (22.13+) and plain
+browser JavaScript, with one dependency: [keeperkit](https://github.com/thomassidor/keeperkit) (ours, no dependencies of its own). Read [README.md](README.md) before you change behaviour.
 
 ## Where things are
 
@@ -22,11 +22,10 @@ browser JavaScript, **no dependencies**. Read [README.md](README.md) before you 
 | `lib/schedule.js` | Automatic sync: when the next one is due, and the server's timer |
 | `lib/notify.js` | Webhooks: what a sync brought, in each format (JSON, Slack, Discord, ntfy) |
 | `lib/triage.js` | The prompt, the JSON Schema the agent answers in, and merging the answer into tickets |
-| `lib/agents.js` | The agents that can triage (`AGENTS`): how each CLI is run, read and checked; answer checks |
-| `lib/spawn.js` | Starting a CLI the same way on every system (Windows `.cmd` shims included) |
+| `lib/agents.js` | The agents that can triage (`AGENTS`): what the desk says about each; running them is keeperkit's (`keeperkit/llm`) |
 | `lib/store.js` | `data/db.json` and `data/messages.json`, and upgrading old data |
 | `lib/admin.js` | The Settings page's API: views, checks, saves |
-| `lib/auth.js` | Password, sessions, refusing requests from other websites |
+| `lib/auth.js` | Password, sessions (signed cookies, key in `data/session-key.json`), refusing requests from other websites; the pieces are `keeperkit/auth` and `keeperkit/http` |
 | `public/` | The desk: `index.html`, `app.js` (tickets, releases), `settings.js`, `login.*`, `style.css`, fonts |
 | `demo/`, `scripts/demo.js` | `npm run demo`: made-up projects and a stand-in for the agent (it answers the way a triage agent would) |
 | `test/` | `node:test` suites; `fake-claude.js` and `fake-agent.js` (Codex, Gemini, a command) stand in for the CLIs |
@@ -35,6 +34,7 @@ browser JavaScript, **no dependencies**. Read [README.md](README.md) before you 
 ## Commands
 
 ```sh
+npm install                       # once: keeperkit
 npm test                          # everything, offline, in seconds: run it before you finish
 node --test test/sources.test.js  # one file
 npm run demo                      # see a UI change on made-up data: http://localhost:4330
@@ -42,7 +42,8 @@ npm run demo                      # see a UI change on made-up data: http://loca
 
 ## Rules that matter most
 
-- **No dependencies**, in Node or in the browser. Use `node:` modules and the platform.
+- **No dependencies but keeperkit**, in Node or in the browser. Use `node:` modules and the platform.
+  Something several apps need (an agent's CLI, sign-in) goes into keeperkit, not here.
 - **Nothing real in the repo**: no real people's posts, usernames, tokens, addresses or paths.
   Tests and the demo use made-up data on `example.com`.
 - **Never touch a real `data/`.** Tests set `FEEDBACKKEEPER_DATA` to a temp folder; do the same
@@ -63,10 +64,10 @@ npm run demo                      # see a UI change on made-up data: http://loca
   messages a `ref` (the short label the desk shows for a post) and an `origin` (what a ticket that
   starts with it came from) unless the desk already knows how to label its kind, add it to
   `SRC_LABEL` in `public/app.js`, and to the demo when it helps to see it there.
-- A new triage agent: an entry in `AGENTS` in `lib/agents.js` (how to run it with tools off or
-  read-only, the prompt on stdin, how to read its answer, `holdsSchema` if it enforces the schema
-  itself, and its login check if it has one), its command in `config.json`, and a case in
-  `test/fake-agent.js` and `test/agents.test.js`. Say "the agent" in shared wording, not "Claude";
+- A new triage agent: a backend in keeperkit (`keeperkit/llm`: how to run it with tools off or
+  read-only, the prompt on stdin, how to read its answer, whether it holds the answer to the schema,
+  its login check), then an entry in `AGENTS` in `lib/agents.js` (its names, models, install and
+  sign-in text), its command in `config.json`, and a case in `test/fake-agent.js` and `test/agents.test.js`. Say "the agent" in shared wording, not "Claude";
   no agent is the default in the docs or the UI (when none is picked, the first CLI found is used).
 - The UI follows [docs/design.md](docs/design.md): its tokens, the shapes beside kind colours, its
   words ("ticket", "Bug / Change / New feature"). Check light, dark and 390 px wide. When a change

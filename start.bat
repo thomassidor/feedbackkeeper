@@ -6,9 +6,20 @@ title Feedbackkeeper
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Node.js was not found on your PATH. Install Node.js 18 or newer from https://nodejs.org
+  echo Node.js was not found on your PATH. Install Node.js 22.13 or newer from https://nodejs.org
   pause
   exit /b 1
+)
+
+rem The first time: fetch the desk's one dependency (keeperkit).
+if not exist "node_modules\keeperkit\package.json" (
+  echo Installing what the desk needs, once...
+  call npm install --no-audit --no-fund
+  if errorlevel 1 (
+    echo npm install failed. Check your internet connection and run start.bat again.
+    pause
+    exit /b 1
+  )
 )
 
 where claude >nul 2>nul

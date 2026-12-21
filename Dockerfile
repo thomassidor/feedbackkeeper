@@ -23,8 +23,10 @@ RUN set -e; pkgs=""; \
     if [ -n "$pkgs" ]; then npm install -g $pkgs; fi; npm cache clean --force
 
 WORKDIR /app
-# No dependencies: the app is these files.
-COPY package.json server.js sync.js config.example.json LICENSE NOTICE ./
+# The app is these files and its one dependency, keeperkit (fetched as a tarball: no git needed).
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY server.js sync.js config.example.json LICENSE NOTICE ./
 COPY lib lib
 COPY public public
 COPY scripts scripts

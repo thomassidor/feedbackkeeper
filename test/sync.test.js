@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const win = process.platform === "win32";
 const script = (name) => path.join(ROOT, "test", win ? `${name}.cmd` : `${name}.js`);
-if (!win) for (const n of ["fake-claude", "echo-args"]) fs.chmodSync(script(n), 0o755);
+if (!win) for (const n of ["fake-claude"]) fs.chmodSync(script(n), 0o755);
 
 function tempData() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-test-"));
@@ -23,22 +23,6 @@ function tempConfig(dir, cfg = {}) {
   fs.writeFileSync(file, JSON.stringify(cfg));
   return file;
 }
-
-test("arguments reach a .cmd/.bat shim (or script) unchanged", async () => {
-  process.env.FEEDBACKKEEPER_DATA = tempData();
-  process.env.FEEDBACKKEEPER_CONFIG = tempConfig(process.env.FEEDBACKKEEPER_DATA);
-  const { spawnCommand } = await import("../lib/triage.js");
-  const tricky = ["", "a b", '"quoted"', "100%", "%PATH%", "a&b|c<d>e", "^caret", "!bang!", "back\\slash\\", 'end\\"q', "x,y;z", "(paren)",
-    JSON.stringify({ type: "object", enum: ["needs info", "wont_do"], s: "it's \"fine\" & ok" })];
-  const out = await new Promise((resolve, reject) => {
-    const child = spawnCommand(script("echo-args"), tricky, { env: process.env });
-    let s = "";
-    child.stdout.on("data", (d) => (s += d));
-    child.on("error", reject);
-    child.on("close", () => resolve(s));
-  });
-  assert.deepEqual(JSON.parse(out), tricky);
-});
 
 // A project's settings in a temp data dir (data/settings.json).
 function writeSettings(dir, projects) {
