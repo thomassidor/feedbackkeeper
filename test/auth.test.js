@@ -197,3 +197,22 @@ test("without a password, other websites can't use the desk", async () => {
     assert.equal((await s.call("POST", "/api/login", { body: { password: "x" } })).status, 200);
   } finally { s.stop(); }
 });
+
+test("behind a trusted proxy, the wait after wrong passwords goes by each visitor", async () => {
+  const bad = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH, FEEDBACKKEEPER_TRUST_PROXY: "lopback" });
+  assert.equal((await bad.ready).ok, false);
+  assert.match(bad.log(), /trustProxy .* isn't one the desk reads/);
+
+  const s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH, FEEDBACKKEEPER_TRUST_PROXY: "loopback" });
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    // the proxy on this computer appends each visitor's address; a visitor can't choose theirs by sending one
+    const via = (ip, spoof) => ({ headers: { "X-Forwarded-For": spoof ? `${spoof}, ${ip}` : ip } });
+    let r = await s.call("POST", "/api/login", { body: { password: "nope" }, ...via("203.0.113.5") });
+    assert.equal(r.status, 401);
+    r = await s.call("POST", "/api/login", { body: { password: PASSWORD }, ...via("203.0.113.5", "198.51.100.1") });
+    assert.equal(r.status, 429, "the same visitor waits, whatever they put in front");
+    r = await s.call("POST", "/api/login", { body: { password: PASSWORD }, ...via("203.0.113.6") });
+    assert.equal(r.status, 200, "someone else doesn't");
+  } finally { await s.stop(); }
+});

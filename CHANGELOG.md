@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Behind a reverse proxy, the wait after wrong passwords goes by each visitor.** Set `trustProxy` in
+  `config.json` (or `FEEDBACKKEEPER_TRUST_PROXY`) to `"loopback"` for a proxy on the same computer, or its
+  addresses. Until now every visitor came from the proxy's address, so one person's wrong passwords made
+  everyone wait.
 - **Logins last through a restart.** Sessions are signed cookies now, not kept in the server's memory,
   so restarting the desk no longer logs everyone out. The key is in `data/session-key.json` (made at the
   first login; back it up with the rest of `data/`, or delete it to log everyone out). **Log out** logs out
