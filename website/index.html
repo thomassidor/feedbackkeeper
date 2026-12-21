@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Feedbackkeeper: feedback from forums, issues, app reviews and Discord, sorted for your coding agent</title>
-  <meta name="description" content="A triage desk on your own computer: it reads feedback on your projects from Discourse forums, GitHub, GitLab, Codeberg, App Store and Google Play reviews and Discord, has the coding agent you use file it as bugs, changes and new features, and hands tickets to that agent with everything it needs. Open source, no dependencies.">
+  <meta name="description" content="A triage desk on your own computer: it reads feedback on your projects from Discourse forums, GitHub, GitLab, Codeberg, App Store and Google Play reviews and Discord, has the coding agent you use file it as bugs, changes and new features, and hands tickets to that agent with everything it needs. Open source, nothing to install but Node.js and one small package of our own.">
   <link rel="canonical" href="{{URL}}">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <meta name="theme-color" content="#3D1A3F">
@@ -58,7 +58,7 @@
           <article class="card"><h3>The agent sorts, you decide</h3><p>A status you set by hand stays. When a later post says "fixed in the beta", the ticket asks you instead of changing.</p></article>
           <article class="card"><h3>Briefs that hold up</h3><p>Your notes first, then a task with acceptance criteria, every original message, and the local paths of their screenshots.</p></article>
           <article class="card"><h3>Releases</h3><p>The agent tags tickets with the version your release posts name, or you do. Copy release notes, or a reply for the thread that @mentions who asked for each fix.</p></article>
-          <article class="card"><h3>Your data stays yours</h3><p>Plain JSON files on your disk. No account, no cloud, no analytics, and nothing to install but Node.js.</p></article>
+          <article class="card"><h3>Your data stays yours</h3><p>Plain JSON files on your disk. No account, no cloud, no analytics, and nothing to install but Node.js and one small package of our own.</p></article>
           <article class="card"><h3>Syncs on its own</h3><p>Every 15 minutes or once a day, and tells Slack, Discord, your phone through ntfy, or any webhook what came in.</p></article>
           <article class="card"><h3>Any coding agent</h3><p>Triage with Claude Code, Codex, Gemini CLI or your own command, and hand briefs to whichever agent you code with.</p></article>
           <article class="card"><h3>On your phone too</h3><p>Open it to your network with a password, or run it in Docker on a home server.</p></article>
@@ -85,7 +85,7 @@
 <pre><code>git clone https://github.com/thomassidor/feedbackkeeper
 cd feedbackkeeper
 npm run demo        # http://localhost:4330</code></pre>
-        <p>For your own projects you need Node.js 18 or newer and a coding agent's CLI, signed in: <a href="https://claude.com/claude-code">Claude Code</a>, the <a href="https://github.com/openai/codex">Codex CLI</a> or <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a>. Then <code>npm start</code>, and the desk opens on its Settings page. Or with Docker: <code>docker compose up -d</code>.</p>
+        <p>For your own projects you need Node.js 22.13 or newer and a coding agent's CLI, signed in: <a href="https://claude.com/claude-code">Claude Code</a>, the <a href="https://github.com/openai/codex">Codex CLI</a> or <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a>. Then <code>npm install</code> once and <code>npm start</code>, and the desk opens on its Settings page. Or with Docker: <code>docker compose up -d</code>.</p>
         <p><a class="btn primary" href="https://github.com/thomassidor/feedbackkeeper#readme">Read the guide</a></p>
       </div>
     </section>

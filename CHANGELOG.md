@@ -6,6 +6,16 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Logins last through a restart.** Sessions are signed cookies now, not kept in the server's memory,
+  so restarting the desk no longer logs everyone out. The key is in `data/session-key.json` (made at the
+  first login; back it up with the rest of `data/`, or delete it to log everyone out). **Log out** logs out
+  every browser, and so does a new password.
+- **One dependency: [keeperkit](https://github.com/thomassidor/keeperkit).** Running the agents' CLIs, the
+  password hash, the wait after wrong passwords and refusing other websites' requests now come from
+  keeperkit, a small package of ours with no dependencies of its own, which our other apps use too.
+  Run `npm install` once (`start.bat` does it for you; the Docker image has it).
+- **Node.js 22.13 or newer**, as keeperkit needs.
+
 - **A way back from a project's settings.** The editor has **← All projects** at the top, and
   **Settings** in the header takes you back to the list too. Both ask first if you'd lose changes.
 - Settings, like the overview, is about the whole desk: the project picker is hidden there (it did

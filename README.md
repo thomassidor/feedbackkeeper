@@ -12,7 +12,7 @@ Feedbackkeeper is a triage desk that runs on your own computer. For each of your
 - **The agent does the sorting, you decide.** A status you set by hand stays; when a later post suggests a change ("fixed in the beta!"), the ticket asks you.
 - **Briefs for any coding agent**: your notes, the summary, a suggested task with acceptance criteria, the original messages and the local paths of their screenshots. Copy or download one for Codex, GitHub Copilot, Gemini CLI, Aider or whatever you use; with Claude Code or Cursor, **Open** starts a session with the brief typed in.
 - **Syncs on its own** as often as you like, and tells Slack, Discord, ntfy or any webhook what came in.
-- **Your data stays yours**: plain JSON files in `data/`, no account, no cloud, no dependencies to install. Triage uses your own agent's login.
+- **Your data stays yours**: plain JSON files in `data/`, no account, no cloud, one small dependency of its own. Triage uses your own agent's login.
 - **Releases**: tag tickets with a version and copy release notes grouped by kind.
 - Works in a browser on your computer, or on your phone with a password.
 
@@ -36,7 +36,7 @@ The demo is the real desk with three invented apps and their feedback, already t
 
 ## Requirements
 
-- Node.js 18 or newer
+- Node.js 22.13 or newer
 - A coding agent's CLI, installed and signed in, for triage (see "Triage agents"):
   - [Claude Code](https://claude.com/claude-code) (`claude`)
   - the [Codex CLI](https://github.com/openai/codex) (`codex`)
@@ -45,7 +45,7 @@ The demo is the real desk with three invented apps and their feedback, already t
 
   Until you pick one in **Settings → Triage**, the desk uses the first of these it finds on your computer.
 
-No `npm install` needed; there are no dependencies.
+Then, once, `npm install`: it fetches [keeperkit](https://github.com/thomassidor/keeperkit), the desk's one dependency (ours, with no dependencies of its own), which runs the agents' CLIs and does the login. `start.bat` runs it for you the first time.
 
 ## Run it
 
@@ -321,8 +321,7 @@ lib/auth.js         password, login and refusing other websites' requests
 scripts/password.js npm run password: makes a password hash
 scripts/demo.js     npm run demo         demo/           its made-up projects and stand-in agent
 lib/images.js       image downloads          lib/triage.js   the triage prompt, schema and merge
-lib/agents.js       the triage agents: Claude Code, Codex, Gemini CLI, your own command
-lib/spawn.js        starting a CLI the same way on every system
+lib/agents.js       the triage agents: Claude Code, Codex, Gemini CLI, your own command (run through keeperkit)
 lib/sync.js         one sync run             lib/store.js    JSON storage and data upgrades
 lib/schedule.js     automatic sync           lib/notify.js   webhooks after a sync
 public/             the desk UI, with its fonts (public/fonts/) and favicon

@@ -14,8 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PASSWORD = "correct horse battery";
 const HASH = await hashPassword(PASSWORD);
 
-function start(extra) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-auth-"));
+function start(extra, dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-auth-"))) {
   const cfg = path.join(dir, "test-config.json");
   fs.writeFileSync(cfg, "{}");
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(FEEDBACK(DESK|KEEPER)_|HOST$|PORT$)/.test(k)));
@@ -44,7 +43,8 @@ function start(extra) {
     req.on("error", reject);
     req.end(data);
   });
-  return { ready, call, port, stop: () => child.kill(), log: () => log };
+  const stopped = new Promise((resolve) => child.on("exit", resolve));
+  return { ready, call, port, dir, stop: () => { child.kill(); return stopped; }, log: () => log };
 }
 
 test("password hashes check the password and nothing else", async () => {
@@ -107,7 +107,7 @@ test("with a password: log in, use the desk, log out", async () => {
     r = await s.call("POST", "/api/login", { body: { password: PASSWORD } });
     assert.equal(r.status, 200);
     const set = r.headers.get("set-cookie");
-    assert.match(set, /^fk_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
+    assert.match(set, /^fk_session=desk\.\d+\.\d+\.[\w-]{40,}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
     const cookie = set.split(";")[0];
 
     r = await s.call("GET", "/api/state", { cookie });
@@ -131,6 +131,35 @@ test("with a password: log in, use the desk, log out", async () => {
     assert.equal((await s.call("GET", "/api/state", { cookie })).status, 401);
     assert.equal((await s.call("GET", "/api/state", { cookie: "fk_session=made-up" })).status, 401);
   } finally { s.stop(); }
+});
+
+test("a session lasts through a restart; logging out logs out every browser, and so does a new password", async () => {
+  let s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH });
+  let laptop, phone;
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    laptop = (await s.call("POST", "/api/login", { body: { password: PASSWORD } })).headers.get("set-cookie").split(";")[0];
+    phone = (await s.call("POST", "/api/login", { body: { password: PASSWORD } })).headers.get("set-cookie").split(";")[0];
+  } finally { await s.stop(); }
+  const key = JSON.parse(fs.readFileSync(path.join(s.dir, "session-key.json"), "utf8"));
+  assert.equal(key.version, 1);
+  if (process.platform !== "win32") assert.equal(fs.statSync(path.join(s.dir, "session-key.json")).mode & 0o077, 0, "only the desk's user can read the key");
+
+  s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH }, s.dir);
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    assert.equal((await s.call("GET", "/api/state", { cookie: laptop })).status, 200, "still logged in after a restart");
+    assert.equal((await s.call("POST", "/api/logout", { cookie: phone })).status, 200);
+    assert.equal((await s.call("GET", "/api/state", { cookie: laptop })).status, 401, "the laptop is logged out too");
+    laptop = (await s.call("POST", "/api/login", { body: { password: PASSWORD } })).headers.get("set-cookie").split(";")[0];
+    assert.equal((await s.call("GET", "/api/state", { cookie: laptop })).status, 200);
+  } finally { await s.stop(); }
+
+  s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: await hashPassword("another long password") }, s.dir);
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    assert.equal((await s.call("GET", "/api/state", { cookie: laptop })).status, 401, "a new password logs everyone out");
+  } finally { await s.stop(); }
 });
 
 test("without a password, other websites can't use the desk", async () => {
