@@ -13,6 +13,10 @@ All notable changes are listed here. The format follows
   but the hash stays as it is until you make a new one: run `npm run password`, put the new hash in place of
   the old one, and restart the desk. The password can stay the same; everyone logs in once more. Checking a
   password takes about half a second on a small NAS, and no more memory than before.
+- **An update without `npm install` no longer goes unnoticed.** `npm start`, `npm run sync`,
+  `npm run demo` and `npm run password` stop and say so when the installed keeperkit isn't the version this
+  one needs, and `start.bat` installs it. Until now they only looked whether there was one, so an old one
+  stayed, without its security fixes.
 - keeperkit 0.10.0. **After updating, run `npm install` and restart the desk**; with Docker,
   `docker compose up -d --build`.
 

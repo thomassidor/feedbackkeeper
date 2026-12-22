@@ -45,7 +45,7 @@ The demo is the real desk with three invented apps and their feedback, already t
 
   Until you pick one in **Settings → Triage**, the desk uses the first of these it finds on your computer.
 
-Then, once, `npm install`: it fetches [keeperkit](https://github.com/thomassidor/keeperkit), the desk's one dependency (ours, with no dependencies of its own), which runs the agents' CLIs and does the login. `start.bat` runs it for you the first time.
+Then, once, `npm install`: it fetches [keeperkit](https://github.com/thomassidor/keeperkit), the desk's one dependency (ours, with no dependencies of its own), which runs the agents' CLIs and does the login. `start.bat` runs it for you.
 
 ## Run it
 
@@ -61,6 +61,10 @@ Press **Sync** in the desk. It:
 3. Downloads the images of the tickets into `data/images/`.
 
 A sync with a handful of new posts typically uses a few cents' worth of model usage at API prices. With Claude Code the log shows that estimate, which comes from the Claude CLI. If you're signed in with a subscription (a Claude plan, or a ChatGPT plan for Codex), nothing is charged: the usage counts toward your plan's limits. You only pay per call if the CLI uses an API key.
+
+### Updating
+
+Get the new code (`git pull`, or the new version's download), then run `npm install` and restart the desk. If the new version needs another keeperkit than the one you have, `npm start`, `npm run sync`, `npm run demo` and `npm run password` stop and say so until you've run it; `start.bat` runs it for you. With Docker: `docker compose up -d --build`. What changed is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Automatic sync and webhooks
 
