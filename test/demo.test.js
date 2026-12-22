@@ -7,11 +7,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { HISTORY, INCOMING, PROJECTS } from "../demo/seed.js";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("the demo desk has made-up tickets, plays back a sync and cleans up", async () => {
-  const port = 5000 + Math.floor(Math.random() * 200);
+  const port = await freePort();
   // Settings that must not leak into the demo: it always runs on this computer, with its own data.
   const child = spawn(process.execPath, ["scripts/demo.js"], { cwd: ROOT, env: { ...process.env, PORT: String(port), HOST: "0.0.0.0", FEEDBACKKEEPER_DATA: "/nonexistent" } });
   let log = "";

@@ -29,8 +29,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Docker's own builder with the containerd image store: it can use a layer cache, and the image is in Docker
+      # as soon as it's built (a buildx container has to start, and to copy the whole image over).
+      # The cache starts afresh each week, so the newest agents' CLIs are installed and tried again.
+      - name: Prepare Docker
+        id: prepare
+        run: |
+          echo '{"features":{"containerd-snapshotter":true}}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      # The layers go through actions/cache: it downloads in parallel. BuildKit's own cache (type=gha) takes 15-30 s
+      # for the CLIs' layer alone.
+      - name: Restore the layers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/image-cache
+          key: image-${{ steps.prepare.outputs.week }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: image-${{ steps.prepare.outputs.week }}-
       - name: Build
-        run: docker build -t feedbackkeeper:ci .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          outputs: type=image,name=feedbackkeeper:ci,compression=zstd,unpack=true
+          cache-from: type=local,src=/tmp/image-cache
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=local,dest=/tmp/image-cache-new,compression=zstd' || '' }}
       - name: Smoke test
         run: |
           docker run --rm feedbackkeeper:ci sh -c 'claude --version && codex --version && gemini --version'
@@ -42,3 +64,13 @@ jobs:
           ! docker run --rm feedbackkeeper:ci
           docker logs fk
           docker rm -f fk
+      # Only main saves them (400 MB); pull requests read main's.
+      - name: Pick the layers to save
+        if: github.ref == 'refs/heads/main'
+        run: rm -rf /tmp/image-cache && mv /tmp/image-cache-new /tmp/image-cache
+      - name: Save the layers
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/image-cache
+          key: image-${{ steps.prepare.outputs.week }}-${{ github.run_id }}-${{ github.run_attempt }}
