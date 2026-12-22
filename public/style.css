@@ -221,31 +221,53 @@ dialog form{display:flex;flex-direction:column;gap:10px}
 .rvmeta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;color:var(--muted)}
 .wt{border:1px solid var(--line);background:var(--sunk);border-radius:4px;padding:0 7px;font-size:11.5px;font-weight:500;line-height:1.7;color:var(--fg)}
 
-/* The overview: one card per project. */
-.rv > .ovgrid{max-width:none}
-.ovgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:14px;align-items:start}
-.ovcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 12px;display:flex;flex-direction:column;gap:12px;min-width:0}
+/* The overview: a card per project with open tickets, then the others in one list. */
+.rv > .ovgrid,.rv > .ovquiet{max-width:none}
+/* One project alone keeps the width of the other pages. */
+.rv > .ovgrid:has(> :only-child),.rv > .ovgrid:has(> :only-child) ~ .ovquiet,.rvintro + .ovquiet:has(li:only-child){max-width:880px}
+#overviewView{container-type:inline-size}
+/* No holes: the cards in a row are equally high, and the last rows share their cards out so that each is full
+   (7 cards in 3 columns are 3 + 2 + 2). On 12 tracks a third is 4 and a half is 6. */
+.ovgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.ovcard{grid-column:span 12;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+@container (740px <= width < 1240px){
+  .ovcard:not(:last-child:nth-child(odd)){grid-column:span 6}
+}
+@container (width >= 1240px){
+  .ovcard:not(:only-child){grid-column:span 4}
+  /* The last two, or the last four, when that is what's left over: halves. */
+  .ovcard:nth-child(3n+1):nth-last-child(2),.ovcard:nth-child(3n+1):nth-last-child(2) ~ .ovcard,
+  .ovcard:nth-child(3n+1):nth-last-child(4),.ovcard:nth-child(3n+1):nth-last-child(4) ~ .ovcard{grid-column:span 6}
+}
 .ovhead{display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap}
-.ovhead h2{font-size:19px;font-weight:600;margin:0;letter-spacing:-.01em}
-.ovhead h2 a{color:inherit;text-decoration:none}
-.ovhead h2 a:hover{color:var(--accent);text-decoration:underline}
+.ovhead h2{font-size:19px;font-weight:600;margin:0;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.ovhead h2 a,.ovquiet h3 a{color:inherit;text-decoration:none}
+.ovhead h2 a:hover,.ovquiet h3 a:hover{color:var(--accent);text-decoration:underline}
 .ovsrc{color:var(--muted);font-size:12.5px}
-.ovstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.ovstat{background:var(--sunk);border-radius:8px;padding:8px 10px;min-width:0}
-.ovstat b{display:block;font-size:22px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
-.ovstat span{display:block;font-size:12px;color:var(--muted);line-height:1.3}
-.ovstat.zero b{color:var(--faint);font-weight:500}
-.ovstat.hot b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--coral);margin-left:6px;vertical-align:.35em}
+.ovsrc a,.rvintro a{color:var(--accent)}
+.ovcounts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between}
+.ovstats{display:flex;flex-wrap:wrap;gap:2px 18px;color:var(--muted);font-size:13px}
+.ovstats b{font-size:20px;font-weight:600;line-height:1.3;color:var(--fg);font-variant-numeric:tabular-nums}
+.ovstat{white-space:nowrap}
+.ovstat.hot::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--coral);margin-right:6px;vertical-align:.12em}
+.ovstats .hot::before{vertical-align:.2em}
 .ovkinds{display:flex;gap:6px;flex-wrap:wrap}
-.ovkinds .chip:disabled{opacity:.55;cursor:default}
-.ovcard h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 -8px;font-weight:600}
-.ovnone{margin:0;font-size:13px}
-.ovfoot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;border-top:1px solid var(--line);padding-top:10px;font-size:13px;color:var(--muted)}
+.ovcard h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:2px 0 -6px;font-weight:600}
+.ovcard .rvttl{overflow-wrap:anywhere}
+.ovfoot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;border-top:1px solid var(--line);padding-top:10px;margin-top:auto;font-size:13px;color:var(--muted)}
+.ovfoot > span:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .ovfoot .mono{color:var(--fg)}
 .ovfoot .linkbtn{text-decoration:none}
+.ovquiet > h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:600}
+.ovgrid + .ovquiet{margin-top:22px}
+.ovquiet ul{list-style:none;margin:0;padding:0 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));column-gap:28px;overflow:hidden}
+.ovquiet li{padding:9px 0;min-width:0;border-top:1px solid var(--line);margin-top:-1px}
+.ovquiet h3{font-size:14.5px;font-weight:600;margin:0;line-height:1.35;overflow-wrap:anywhere}
+.ovquiet p{margin:0;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.ovquiet p a{color:inherit}
+.ovquiet p b{color:var(--fg);font-weight:600}
 .rv .welcome{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-@media (max-width:860px){ .ovcard{padding:12px} .ovstats{gap:6px} .ovstat{padding:6px 8px} }
-@media (max-width:340px){ .ovstats{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:860px){ .ovcard{padding:12px} .ovquiet ul{padding:0 12px} .ovstats{column-gap:14px} }
 
 @media (max-width:860px){
   /* Phones: keep the header and filters to a few short rows so the ticket list gets the screen. */

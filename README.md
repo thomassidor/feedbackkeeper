@@ -180,7 +180,7 @@ A review's rating, app version and device go to the triage agent with its text. 
 
 Pointing a source somewhere else (another topic, category, tag, repo, app, channel or forum) starts its progress over: the new place is read from the start (or from `since`). Changing `labels` or `pullRequests` applies to issues that change from then on.
 
-The desk opens on the **Overview**: a card for each project with its open tickets (how many, new in the last 7 days, waiting for information, planned), the open ones by kind, the three most asked for, the next release and how many of its tickets are left, the last one shipped, and when its sources were last read. A kind, a ticket or the project's name opens it among that project's tickets; **Releases** opens its releases. The overview always covers every project.
+The desk opens on the **Overview**: a card for each project that has open tickets (how many, new in the last 7 days, waiting for information, planned), with the open ones by kind, the three most asked for, the next release and how many of its tickets are left, the last one shipped, and when its sources were last read. Projects with nothing open share one list below the cards, a line each. Both follow the order of your projects in Settings. A kind, a ticket or the project's name opens it among that project's tickets; **Releases** opens its releases. The overview always covers every project.
 
 The picker next to the title switches between **All projects** and one project; the desk remembers the choice. It scopes the Tickets view, the filters, the Releases view, the queue and the header's status (open tickets and the last sync; tap it to see how far each source has been read). In **All projects**, every ticket shows its project.
 
