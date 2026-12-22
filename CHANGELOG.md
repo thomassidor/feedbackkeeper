@@ -6,6 +6,14 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
+- **Letters like æ, ø and é stay whole in long answers from the agent.** One split between two pieces of
+  the answer could turn into `�`.
+- **An answer without JSON is asked for once more**, like one that doesn't fit, instead of failing the sync.
+- **An agent that takes too long is stopped on time**, also when it has started a program of its own.
+- keeperkit 0.9.0, where these fixes are.
+
 ## [0.5.0] - 2026-12-22
 
 - **Only a few passwords are checked at once.** More logins at the same moment are refused at once
@@ -141,7 +149,8 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.0...v0.3.1
