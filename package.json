@@ -5,9 +5,7 @@
   "type": "module",
   "private": true,
   "license": "Apache-2.0",
-  "engines": {
-    "node": ">=22.13"
-  },
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "prestart": "node scripts/installed.js",
     "start": "node server.js",
@@ -21,7 +19,5 @@
     "deploy:website": "node website/deploy.js",
     "test": "node --test test/sync.test.js test/sources.test.js test/more-sources.test.js test/agents.test.js test/autosync.test.js test/design.test.js test/auth.test.js test/demo.test.js test/site.test.js test/releases.test.js test/tickets.test.js"
   },
-  "dependencies": {
-    "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.9.0.tar.gz"
-  }
+  "dependencies": { "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.9.0.tar.gz" }
 }
