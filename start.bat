@@ -11,9 +11,10 @@ if errorlevel 1 (
   exit /b 1
 )
 
-rem The first time: fetch the desk's one dependency (keeperkit).
-if not exist "node_modules\keeperkit\package.json" (
-  echo Installing what the desk needs, once...
+rem The first time, and after an update that needs another version: fetch the desk's one dependency (keeperkit).
+node scripts\installed.js >nul 2>nul
+if errorlevel 1 (
+  echo Installing what the desk needs...
   call npm install --no-audit --no-fund
   if errorlevel 1 (
     echo npm install failed. Check your internet connection and run start.bat again.
