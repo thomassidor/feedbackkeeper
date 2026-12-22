@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const win = process.platform === "win32";
@@ -144,7 +145,7 @@ test("handoff saves the brief and returns a claude://code/new link for the repo 
   const dir = tempData();
   const repo = path.join(dir, "repo");
   writeSettings(dir, [{ ...TEST_PROJECT, repoPath: repo }, { id: "other", name: "Other", prefix: "ot" }]);
-  const port = 4400 + Math.floor(Math.random() * 500);
+  const port = await freePort();
   const server = spawn(process.execPath, ["server.js"], { cwd: ROOT,
     env: { ...process.env, FEEDBACKKEEPER_DATA: dir, FEEDBACKKEEPER_CONFIG: tempConfig(dir), PORT: String(port) } });
   try {

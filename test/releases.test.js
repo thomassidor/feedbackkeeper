@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const win = process.platform === "win32";
@@ -87,7 +88,7 @@ test("data from before version 4 keeps its releases as set by hand", () => {
 
 // The desk itself, on a free port: setting a release by hand, accepting a suggestion, and filling in releases.
 async function desk(dir) {
-  const port = 20000 + Math.floor(Math.random() * 20000);
+  const port = await freePort();
   fs.writeFileSync(path.join(dir, "test-config.json"), JSON.stringify({ port, claude: { command: fakeClaude } }));
   const child = spawn(process.execPath, ["server.js"], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, FEEDBACKKEEPER_DATA: dir, FEEDBACKKEEPER_CONFIG: path.join(dir, "test-config.json"), CLAUDE_CMD: fakeClaude } });

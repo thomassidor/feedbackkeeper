@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const win = process.platform === "win32";
@@ -123,7 +124,7 @@ test("older settings still work, the agent is chosen and checked, and hand-offs 
   const s = JSON.parse(fs.readFileSync(path.join(dir, "settings.json"), "utf8"));
   s.projects[0].repoPath = repo;
   fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify(s));
-  const port = 6100 + Math.floor(Math.random() * 300);   // a range no other test file uses
+  const port = await freePort();
   const server = spawn(process.execPath, ["server.js"], { cwd: ROOT, env: env(dir, { claude: { command: fake, batchSize: 7 } }, { PORT: String(port) }) });
   try {
     await new Promise((resolve, reject) => {

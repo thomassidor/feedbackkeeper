@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -22,7 +23,7 @@ async function desk(items) {
   const project = (id, prefix) => ({ id, name: id, prefix, keyPrefix: "", sources: [] });
   fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ version: 1, projects: [project("app", "ap"), project("other", "ot")] }));
   fs.writeFileSync(path.join(dir, "db.json"), JSON.stringify({ version: 4, items, sources: {}, nextIds: {} }));
-  const port = 20000 + Math.floor(Math.random() * 20000);
+  const port = await freePort();
   fs.writeFileSync(path.join(dir, "config.json"), JSON.stringify({ port }));
   const child = spawn(process.execPath, ["server.js"], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, FEEDBACKKEEPER_DATA: dir, FEEDBACKKEEPER_CONFIG: path.join(dir, "config.json") } });

@@ -9,16 +9,17 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashPassword, checkPassword } from "../lib/auth.js";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PASSWORD = "correct horse battery";
 const HASH = await hashPassword(PASSWORD);
 
-function start(extra, dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-auth-"))) {
+async function start(extra, dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-auth-"))) {
   const cfg = path.join(dir, "test-config.json");
   fs.writeFileSync(cfg, "{}");
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(FEEDBACK(DESK|KEEPER)_|HOST$|PORT$)/.test(k)));
-  const port = 4900 + Math.floor(Math.random() * 90);
+  const port = await freePort();
   const child = spawn(process.execPath, ["server.js"], { cwd: ROOT, env: { ...clean, FEEDBACKKEEPER_DATA: dir, FEEDBACKKEEPER_CONFIG: cfg, PORT: String(port), ...extra } });
   let log = "";
   const ready = new Promise((resolve) => {
@@ -57,16 +58,16 @@ test("password hashes check the password and nothing else", async () => {
 });
 
 test("on the network without a password the desk doesn't start, unless told to", async () => {
-  const a = start({ HOST: "0.0.0.0" });
+  const a = await start({ HOST: "0.0.0.0" });
   const r = await a.ready;
   assert.equal(r.ok, false);
   assert.match(a.log(), /needs a password: run `npm run password`/);
 
-  const b = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: "scrypt:nonsense" });
+  const b = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: "scrypt:nonsense" });
   assert.equal((await b.ready).ok, false);
   assert.match(b.log(), /isn't one this desk made/);
 
-  const c = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_NO_PASSWORD: "1" });
+  const c = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_NO_PASSWORD: "1" });
   try {
     assert.equal((await c.ready).ok, true, c.log());
     assert.match(c.log(), /No password: anyone who can reach this address/);
@@ -75,7 +76,7 @@ test("on the network without a password the desk doesn't start, unless told to",
 });
 
 test("with a password: log in, use the desk, log out", async () => {
-  const s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH });
+  const s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH });
   try {
     assert.equal((await s.ready).ok, true, s.log());
     assert.match(s.log(), /Password: on/);
@@ -134,7 +135,7 @@ test("with a password: log in, use the desk, log out", async () => {
 });
 
 test("a session lasts through a restart; logging out logs out every browser, and so does a new password", async () => {
-  let s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH });
+  let s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH });
   let laptop, phone;
   try {
     assert.equal((await s.ready).ok, true, s.log());
@@ -145,7 +146,7 @@ test("a session lasts through a restart; logging out logs out every browser, and
   assert.equal(key.version, 1);
   if (process.platform !== "win32") assert.equal(fs.statSync(path.join(s.dir, "session-key.json")).mode & 0o077, 0, "only the desk's user can read the key");
 
-  s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH }, s.dir);
+  s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH }, s.dir);
   try {
     assert.equal((await s.ready).ok, true, s.log());
     assert.equal((await s.call("GET", "/api/state", { cookie: laptop })).status, 200, "still logged in after a restart");
@@ -155,7 +156,7 @@ test("a session lasts through a restart; logging out logs out every browser, and
     assert.equal((await s.call("GET", "/api/state", { cookie: laptop })).status, 200);
   } finally { await s.stop(); }
 
-  s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: await hashPassword("another long password") }, s.dir);
+  s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: await hashPassword("another long password") }, s.dir);
   try {
     assert.equal((await s.ready).ok, true, s.log());
     assert.equal((await s.call("GET", "/api/state", { cookie: laptop })).status, 401, "a new password logs everyone out");
@@ -163,7 +164,7 @@ test("a session lasts through a restart; logging out logs out every browser, and
 });
 
 test("without a password, other websites can't use the desk", async () => {
-  const s = start({});
+  const s = await start({});
   try {
     assert.equal((await s.ready).ok, true, s.log());
     // Same computer: no login.
@@ -199,11 +200,11 @@ test("without a password, other websites can't use the desk", async () => {
 });
 
 test("behind a trusted proxy, the wait after wrong passwords goes by each visitor", async () => {
-  const bad = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH, FEEDBACKKEEPER_TRUST_PROXY: "lopback" });
+  const bad = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH, FEEDBACKKEEPER_TRUST_PROXY: "lopback" });
   assert.equal((await bad.ready).ok, false);
   assert.match(bad.log(), /trustProxy .* isn't one the desk reads/);
 
-  const s = start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH, FEEDBACKKEEPER_TRUST_PROXY: "loopback" });
+  const s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH, FEEDBACKKEEPER_TRUST_PROXY: "loopback" });
   try {
     assert.equal((await s.ready).ok, true, s.log());
     // the proxy on this computer appends each visitor's address; a visitor can't choose theirs by sending one
