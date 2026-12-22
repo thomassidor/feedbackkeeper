@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 - **Only a few passwords are checked at once.** More logins at the same moment are refused at once
   ("Too many logins at once"), at most 2 from one address, so a flood of guesses can't use up the
   computer's memory or keep anyone else out. keeperkit 0.8.0, the version our other apps use.
@@ -139,7 +141,8 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.2.0...v0.3.0
