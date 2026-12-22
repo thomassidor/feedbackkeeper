@@ -461,7 +461,7 @@ function renderReleases() {
     </article>`);
   v.innerHTML = fillBar() + `<p class="rvintro muted">${rel.length} release${rel.length === 1 ? "" : "s"}, newest first. Tag tickets from the release picker next to a ticket's status. ${esc(triager())} tags them too when a post of yours names the version.</p>` + cards.join("");
 }
-/* ---------- overview: the start page, one card per project ---------- */
+/* ---------- overview: the start page, projects with open tickets first ---------- */
 const WEEK = 7 * 24 * 3600e3;
 const isNew = (it) => Date.now() - Date.parse(it.createdAt || 0) < WEEK;
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
@@ -499,39 +499,47 @@ function releaseLine(p) {
   ].filter(Boolean);
   return parts.length ? parts.join(" · ").replace(/^l/, "L") : "No releases yet";
 }
+// A count and its word. What is zero is left out, so a card says only what there is.
 function ovStat(n, label, title, cls = "") {
-  return `<div class="ovstat${n ? "" : " zero"} ${cls}" title="${esc(title)}"><b>${n}</b><span>${label}</span></div>`;
+  return n ? `<span class="ovstat ${cls}" title="${esc(title)}"><b>${n}</b> ${label}</span>` : "";
 }
+const ovName = (p) => `<a href="#tickets" data-ovproj="${esc(p.id)}" title="Show ${esc(p.name)}'s tickets">${esc(p.name)}</a>`;
+// A project with open tickets.
 function ovCard(p) {
   const mine = [...items.values()].filter((it) => it.project === p.id);
   const open = mine.filter((it) => !CLOSED.has(it.status));
-  const fresh7 = mine.filter(isNew).length;
-  const kinds = GROUPS.map(([t]) => [t, open.filter((it) => it.type === t).length]);
+  const kinds = GROUPS.map(([t]) => [t, open.filter((it) => it.type === t).length]).filter(([, n]) => n);
   const top = [...open].sort(ORDER.asked).slice(0, 3);
   const id = esc(p.id);
   return `<article class="ovcard">
-    <header class="ovhead">
-      <h2><a href="#tickets" data-ovproj="${id}" title="Show ${esc(p.name)}'s tickets">${esc(p.name)}</a></h2>
-      <span class="ovsrc">${sourcesLine(p)}</span>
-    </header>
-    ${mine.length ? `
-    <div class="ovstats">
-      ${ovStat(open.length, "open", `${open.length} open of ${mine.length} tickets`)}
-      ${ovStat(fresh7, "new this week", "Tickets made in the last 7 days", fresh7 ? "hot" : "")}
+    <header class="ovhead"><h2>${ovName(p)}</h2><span class="ovsrc">${sourcesLine(p)}</span></header>
+    <div class="ovcounts"><div class="ovstats">
+      ${ovStat(open.length, "open", `${open.length} open of ${plural(mine.length, "ticket")}`)}
+      ${ovStat(mine.filter(isNew).length, "new this week", "Tickets made in the last 7 days", "hot")}
       ${ovStat(open.filter((it) => it.status === "needs_info").length, "needs info", "Waiting for an answer from someone who reported it")}
       ${ovStat(open.filter((it) => it.status === "planned").length, "planned", "Open tickets you plan to do")}
     </div>
     <div class="ovkinds" role="group" aria-label="Open tickets by kind">
-      ${kinds.map(([t, n]) => `<button class="chip" data-ovproj="${id}" data-t="${t}" ${n ? "" : "disabled"} title="Show ${esc(p.name)}'s ${KIND_N[t][1]}"><span class="shape s-${t}" aria-hidden="true">${SHAPE[t]}</span>${plural(n, ...KIND_N[t])}</button>`).join("")}
-    </div>
-    ${top.length ? `<h3>Most asked for</h3><div class="rvlist">${top.map((it) => `<button class="rvrow t-${it.type}" data-open="${esc(it.id)}" title="Open this ticket">
+      ${kinds.map(([t, n]) => `<button class="chip" data-ovproj="${id}" data-t="${t}" title="Show ${esc(p.name)}'s ${KIND_N[t][1]}"><span class="shape s-${t}" aria-hidden="true">${SHAPE[t]}</span>${plural(n, ...KIND_N[t])}</button>`).join("")}
+    </div></div>
+    <h3>Most asked for</h3>
+    <div class="rvlist">${top.map((it) => `<button class="rvrow t-${it.type}" data-open="${esc(it.id)}" title="Open this ticket">
         <span class="stripe"></span><span class="rvttl">${esc(it.title)}</span>
         <span class="rvmeta"><span class="pill s-${it.status}">${STATUSES[it.status] || it.status}</span>${asked(it) > 1 ? `<span class="flag">${asked(it)} asked</span>` : ""}<span class="mono">${esc(it.id)}</span></span>
-      </button>`).join("")}</div>` : `<p class="muted ovnone">Nothing open.</p>`}
+      </button>`).join("")}</div>
     <footer class="ovfoot"><span>${releaseLine(p)}</span>
-      <span class="rvbtns"><a class="linkbtn" href="#releases" data-ovproj="${id}" data-ovview="releases">Releases</a><a class="linkbtn" href="#tickets" data-ovproj="${id}">All tickets</a></span></footer>`
-    : `<p class="muted ovnone">No tickets yet. ${p.sources.length ? "Sync to fetch its feedback, or add some by hand." : `Add where its feedback comes from in <a href="#settings">Settings</a>.`}</p>`}
+      <span class="rvbtns"><a class="linkbtn" href="#releases" data-ovproj="${id}" data-ovview="releases">Releases</a><a class="linkbtn" href="#tickets" data-ovproj="${id}">All tickets</a></span></footer>
   </article>`;
+}
+// A project with nothing open: its name and a line under it.
+function ovQuiet(p) {
+  const mine = [...items.values()].filter((it) => it.project === p.id), fresh7 = mine.filter(isNew).length;
+  const shipped = mine.filter((it) => it.release && it.status === "done").map((it) => it.release).sort(cmpRelease)[0];
+  const parts = mine.length ? [
+    fresh7 ? `<span class="ovstat hot" title="Tickets made in the last 7 days"><b>${fresh7}</b> new this week</span>` : "",
+    shipped ? `last shipped <a class="mono" href="#releases" data-ovproj="${esc(p.id)}" data-ovview="releases" title="Show ${esc(p.name)}'s releases">${esc(shipped)}</a>` : `${mine.length} closed`,
+  ] : p.sources.length ? ["No tickets yet"] : [];
+  return `<li><h3>${ovName(p)}</h3><p>${[...parts, sourcesLine(p)].filter(Boolean).join(" · ").replace(/^l/, "L")}</p></li>`;
 }
 function renderOverview() {
   const v = $("#overviewView");
@@ -539,9 +547,13 @@ function renderOverview() {
     v.innerHTML = `<div class="blank welcome"><img src="/mark-quiet.svg" width="44" height="44" alt=""><b>Welcome to Feedbackkeeper.</b> Add a project and where its feedback comes from (a forum thread, GitHub or GitLab issues) to get started.<br><a class="btn primary" href="#settings">Set up a project</a></div>`;
     return;
   }
-  const all = [...items.values()], open = all.filter((it) => !CLOSED.has(it.status)).length, fresh7 = all.filter(isNew).length;
-  v.innerHTML = `<p class="rvintro muted">${plural(open, "open ticket")}${projects.length > 1 ? ` across ${plural(projects.length, "project")}` : ""}, ${fresh7} new in the last 7 days.</p>
-    <div class="ovgrid">${projects.map(ovCard).join("")}</div>`;
+  const all = [...items.values()], open = all.filter((it) => !CLOSED.has(it.status)), fresh7 = all.filter(isNew).length;
+  // Projects with something to do first, each a card; the others together in a list. Both in the order of Settings.
+  const busy = projects.filter((p) => open.some((it) => it.project === p.id)), quiet = projects.filter((p) => !busy.includes(p));
+  const where = projects.length < 2 ? "" : quiet.length && busy.length ? ` in ${busy.length} of ${projects.length} projects` : ` across ${projects.length} projects`;
+  v.innerHTML = `<p class="rvintro muted">${all.length ? `${open.length ? plural(open.length, "open ticket") : "No open tickets"}${where}, ${fresh7} new in the last 7 days.` : `No tickets yet. ${projects.some((p) => p.sources.length) ? "Sync to fetch your feedback, or add some by hand." : `Add where your feedback comes from in <a href="#settings">Settings</a>.`}`}</p>
+    ${busy.length ? `<div class="ovgrid">${busy.map(ovCard).join("")}</div>` : ""}
+    ${quiet.length ? `<section class="ovquiet" aria-labelledby="ovQuietT"><h2 id="ovQuietT">Nothing open</h2><ul>${quiet.map(ovQuiet).join("")}</ul></section>` : ""}`;
 }
 
 function setView() {

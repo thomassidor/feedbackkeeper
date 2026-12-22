@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **The overview has no more holes, and shows projects with something to do first.** Projects with open tickets
+  have a card each, and the cards always fill the width. Projects with nothing open share one short list below
+  them, instead of an almost empty card each.
+- **Cards on the overview are shorter:** the counts are in one line, and what is zero is left out.
+- A long project name no longer runs off the overview on a phone.
+
 ## [0.6.0] - 2026-12-22
 
 - **Guessing the password is slowed down wherever the guesses come from.** After 20 wrong passwords there's
