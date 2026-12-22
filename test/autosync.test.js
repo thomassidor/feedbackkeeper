@@ -10,6 +10,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const win = process.platform === "win32";
@@ -134,7 +135,7 @@ test("a sync through the server tells every webhook, and the Settings page sets 
   const rx = await receiver();
   const dir = data({ notify: { webhooks: [{ url: `${rx.url}/json`, format: "json", secret: "s3" }, { url: `${rx.url}/slack`, format: "slack" }],
     events: ["created", "updated", "suggestions", "failed"], manual: true, deskUrl: "http://desk.local:4321" } });
-  const port = 6400 + Math.floor(Math.random() * 200);   // a range no other test file uses
+  const port = await freePort();
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(FEEDBACK(DESK|KEEPER)_|CLAUDE_|CODEX_|GEMINI_|FAKE_)/.test(k)));
   const server = spawn(process.execPath, ["server.js"], { cwd: ROOT,
     env: { ...clean, FEEDBACKKEEPER_DATA: dir, FEEDBACKKEEPER_CONFIG: path.join(dir, "test-config.json"), FAKE_CLAUDE_CREATE: "1", PORT: String(port) } });
