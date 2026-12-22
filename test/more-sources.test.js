@@ -9,6 +9,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const win = process.platform === "win32";
@@ -243,7 +244,7 @@ test("the settings page checks the new kinds of link and saves their lists", asy
   const { dir, cfg, publicKey } = setup(svc.base);
   keys.publicKey = publicKey;
   fs.rmSync(path.join(dir, "settings.json"));
-  const port = 5600 + Math.floor(Math.random() * 400);   // a range no other test file uses (they run in parallel)
+  const port = await freePort();
   const server = spawn(process.execPath, ["server.js"], { cwd: ROOT, env: env(dir, cfg, { PORT: String(port) }) });
   await new Promise((resolve, reject) => {
     server.stdout.on("data", (d) => { if (/running at/.test(d)) resolve(); });

@@ -8,6 +8,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./free-port.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const win = process.platform === "win32";
@@ -193,7 +194,7 @@ test("forum categories, GitHub issues and GitLab issues are fetched, filed and r
 
 // server.js on a free port, for the API tests. Resolves with a fetch helper and a stop function.
 async function startServer(dir) {
-  const port = 4400 + Math.floor(Math.random() * 500);
+  const port = await freePort();
   const server = spawn(process.execPath, ["server.js"], { cwd: ROOT, env: env(dir, { PORT: String(port) }) });
   let log = "";
   server.stderr.on("data", (d) => (log += d));
