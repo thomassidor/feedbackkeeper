@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
 - **The overview has no more holes, and shows projects with something to do first.** Projects with open tickets
   have a card each, and the cards always fill the width. Projects with nothing open share one short list below
   them, instead of an almost empty card each.
@@ -177,7 +179,8 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.0...v0.5.1
