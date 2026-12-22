@@ -6,7 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
-- keeperkit 0.9.1.
+## [0.5.2] - 2026-12-22
+
+- **A security update: install it soon.** The fixes are in keeperkit 0.9.1, which this version uses.
+- **After updating, run `npm install` and restart the desk.** Starting it (also with `start.bat`) doesn't
+  fetch the new keeperkit by itself. With Docker: `docker compose up -d --build`.
 
 ## [0.5.1] - 2026-12-22
 
@@ -151,7 +155,8 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.3.1...v0.4.0
