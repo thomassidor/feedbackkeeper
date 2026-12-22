@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- keeperkit 0.9.1.
+
 ## [0.5.1] - 2026-12-22
 
 - **Letters like æ, ø and é stay whole in long answers from the agent.** One split between two pieces of
