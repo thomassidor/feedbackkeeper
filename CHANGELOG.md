@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
 - **Guessing the password is slowed down wherever the guesses come from.** After 20 wrong passwords there's
   one try every 30 seconds, on top of the wait for each address. A browser that has logged in before isn't
   held up by them: a second cookie, `fk_known`, says so. It lasts a year and logs nobody in.
@@ -169,7 +171,8 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.4.0...v0.5.0
