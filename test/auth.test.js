@@ -14,6 +14,8 @@ import { freePort } from "./free-port.js";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PASSWORD = "correct horse battery";
 const HASH = await hashPassword(PASSWORD);
+// One made before keeperkit 0.10.0, with less work: it stays in someone's config until they make a new one.
+const OLD_HASH = await hashPassword(PASSWORD, { N: 2 ** 15, r: 8, p: 1 });
 
 async function start(extra, dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-auth-"))) {
   const cfg = path.join(dir, "test-config.json");
@@ -38,7 +40,7 @@ async function start(extra, dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbac
       res.on("end", () => {
         let json = null; try { json = JSON.parse(text); } catch {}
         const h = res.headers;
-        resolve({ status: res.statusCode, json, text, headers: { get: (k) => { const v = h[k.toLowerCase()]; return v == null ? null : Array.isArray(v) ? v.join(", ") : v; } } });
+        resolve({ status: res.statusCode, json, text, cookies: h["set-cookie"] || [], headers: { get: (k) => { const v = h[k.toLowerCase()]; return v == null ? null : Array.isArray(v) ? v.join(", ") : v; } } });
       });
     });
     req.on("error", reject);
@@ -49,12 +51,26 @@ async function start(extra, dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbac
 }
 
 test("password hashes check the password and nothing else", async () => {
-  assert.match(HASH, /^scrypt:32768:8:1:[\w-]+:[\w-]+$/);
+  assert.match(HASH, /^scrypt:32768:8:3:[\w-]+:[\w-]+$/);
   assert.ok(!HASH.includes("$"), "pastes into docker-compose.yml without escaping");
   assert.equal(await checkPassword(PASSWORD, HASH), true);
   assert.equal(await checkPassword("correct horse batterY", HASH), false);
   assert.equal(await checkPassword(PASSWORD, "not a hash"), false);
   assert.notEqual(await hashPassword(PASSWORD), HASH, "salted");
+  assert.match(OLD_HASH, /^scrypt:32768:8:1:/);
+  assert.equal(await checkPassword(PASSWORD, OLD_HASH), true, "an older hash still works");
+  assert.equal(await checkPassword("correct horse batterY", OLD_HASH), false);
+});
+
+test("npm run password makes a hash with today's settings", async () => {
+  const child = spawn(process.execPath, ["scripts/password.js"], { cwd: ROOT });
+  let out = "";
+  child.stdout.on("data", (d) => (out += d));
+  child.stdin.end(PASSWORD + "\n");
+  assert.equal(await new Promise((resolve) => child.on("close", resolve)), 0);
+  const hash = /FEEDBACKKEEPER_PASSWORD_HASH=(\S+)/.exec(out)[1];
+  assert.match(hash, /^scrypt:32768:8:3:/);
+  assert.equal(await checkPassword(PASSWORD, hash), true);
 });
 
 test("on the network without a password the desk doesn't start, unless told to", async () => {
@@ -107,8 +123,12 @@ test("with a password: log in, use the desk, log out", async () => {
 
     r = await s.call("POST", "/api/login", { body: { password: PASSWORD } });
     assert.equal(r.status, 200);
-    const set = r.headers.get("set-cookie");
+    // The session, and a cookie that says this browser has logged in before.
+    const [set, known] = r.cookies;
+    assert.equal(r.cookies.length, 2);
     assert.match(set, /^fk_session=desk\.\d+\.\d+\.[\w-]{40,}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
+    assert.match(known, /^fk_known=[\w.-]{60,}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=31536000$/);
+    assert.equal((await s.call("GET", "/api/state", { cookie: known.split(";")[0] })).status, 401, "it logs nobody in");
     const cookie = set.split(";")[0];
 
     r = await s.call("GET", "/api/state", { cookie });
@@ -222,5 +242,44 @@ test("behind a trusted proxy, the wait after wrong passwords goes by each visito
     const statuses = (await Promise.all(flood)).map((x) => x.status);
     assert.equal(statuses.filter((x) => x === 503).length, 8, statuses.join(" "));
     assert.equal((await other).status, 200);
+  } finally { await s.stop(); }
+});
+
+test("without trustProxy, a visitor can't get out of the wait by naming another address", async () => {
+  const s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH });
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    const from = (ip) => ({ headers: { "X-Forwarded-For": ip } });
+    assert.equal((await s.call("POST", "/api/login", { body: { password: "nope" }, ...from("203.0.113.5") })).status, 401);
+    assert.equal((await s.call("POST", "/api/login", { body: { password: PASSWORD }, ...from("203.0.113.6") })).status, 429);
+  } finally { await s.stop(); }
+});
+
+test("wrong passwords from many addresses slow the desk's login down, but not for a browser that has logged in before", async () => {
+  // Also with an older hash in the config: the password it was made from logs in.
+  const s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: OLD_HASH, FEEDBACKKEEPER_TRUST_PROXY: "loopback" });
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    const login = (password, ip, cookie) => s.call("POST", "/api/login", { body: { password }, cookie, headers: { "X-Forwarded-For": ip } });
+    let r = await login(PASSWORD, "203.0.113.1");
+    assert.equal(r.status, 200);
+    const known = r.cookies.find((c) => c.startsWith("fk_known=")).split(";")[0];
+
+    // One guess from each address: no address has to wait, until the 20 for the desk are used up. (On a slow
+    // computer one may have come back by then, so a few more are allowed.)
+    const statuses = [];
+    for (let i = 1; i <= 25 && statuses.at(-1) !== 429; i++) statuses.push((await login("guess", `198.51.100.${i}`)).status);
+    assert.equal(statuses.at(-1), 429, statuses.join(" "));
+    assert.ok(statuses.length > 20, statuses.join(" "));
+    assert.ok(statuses.slice(0, -1).every((x) => x === 401), statuses.join(" "));
+
+    // A new browser at a new address waits for the next try, at most 30 s; a made-up cookie doesn't help.
+    r = await login(PASSWORD, "192.0.2.1");
+    assert.equal(r.status, 429);
+    assert.ok(Number(/Try again in (\d+) s/.exec(r.json.error)[1]) <= 30, r.json.error);
+    assert.equal((await login(PASSWORD, "192.0.2.2", known.slice(0, -4) + "AAAA")).status, 429);
+    // The browser that logged in before gets in from anywhere, and so does its address.
+    assert.equal((await login(PASSWORD, "192.0.2.3", known)).status, 200);
+    assert.equal((await login(PASSWORD, "203.0.113.1")).status, 200);
   } finally { await s.stop(); }
 });
