@@ -266,7 +266,9 @@ On `127.0.0.1` only the computer the desk runs on can open it, and nobody logs i
 npm run password     # asks for a password (10 characters or more) and prints its hash
 ```
 
-Put the hash in `config.json` as `"password": { "hash": "scrypt:…" }`, or in the environment as `FEEDBACKKEEPER_PASSWORD_HASH`, set `host` to `0.0.0.0`, and restart the desk. Everyone who opens it then logs in first; a login lasts 30 days from when it was last used, through restarts. Wrong passwords make the next try wait longer (up to a minute). To change the password, make a new hash and restart; **Log out** is on the Settings page.
+Put the hash in `config.json` as `"password": { "hash": "scrypt:…" }`, or in the environment as `FEEDBACKKEEPER_PASSWORD_HASH`, set `host` to `0.0.0.0`, and restart the desk. Everyone who opens it then logs in first; a login lasts 30 days from when it was last used, through restarts. Wrong passwords make the next try from the same address wait longer (up to a minute). After 20 wrong ones from anywhere, there's one try every 30 seconds for browsers that haven't logged in before; one that has isn't held up by them. To change the password, make a new hash and restart; **Log out** is on the Settings page.
+
+A hash from an older version keeps working. To have it as strong as new ones (`scrypt:32768:8:3:…`), run `npm run password` again, with the same password if you like, and replace the old hash. Everyone logs in once more after that.
 
 Without a password the desk won't listen on the network. On a network where everyone may use it, start it with `FEEDBACKKEEPER_NO_PASSWORD=1` (or `"password": { "none": true }`) instead; it says so when it starts.
 

@@ -290,7 +290,7 @@ async function loginRoutes(req, res, url) {
     const { password } = await json(req);
     const r = await auth.login(req, password);
     if (r.status !== 200) return send(res, r.status, { error: r.error });
-    return send(res, 200, { ok: true }, "application/json", { "Set-Cookie": r.cookie });
+    return send(res, 200, { ok: true }, "application/json", { "Set-Cookie": r.cookies });
   }
   if (url.pathname === "/api/logout" && req.method === "POST") {
     return send(res, 200, { ok: true }, "application/json", { "Set-Cookie": auth.logout(req) });
