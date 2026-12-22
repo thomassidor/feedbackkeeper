@@ -26,9 +26,11 @@ It assumes:
 
 ## How it protects itself
 
-- The password is stored as a scrypt hash (`npm run password`). Wrong passwords make the next try
-  from the same address wait, doubling up to a minute, and only a few logins are checked at once
-  (at most 2 from one address). Sessions are signed `HttpOnly`, `SameSite=Strict` cookies
+- The password is stored as a scrypt hash (`npm run password`; N=2^15, r=8, p=3). Wrong passwords make
+  the next try from the same address wait, doubling up to a minute. From all addresses together there
+  are 20 wrong tries, then one every 30 seconds; a browser that has logged in before has its own, so
+  strangers' guesses don't keep you out. Only a few logins are checked at once (at most 2 from one
+  address). Sessions are signed `HttpOnly`, `SameSite=Strict` cookies
   (`Secure` behind HTTPS), with the key in `data/session-key.json`; **Log out** and a new password
   end every session.
 - Changes (anything but reading) whose `Origin` is another website are refused, so a page you

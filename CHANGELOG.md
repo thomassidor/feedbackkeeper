@@ -6,6 +6,16 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Guessing the password is slowed down wherever the guesses come from.** After 20 wrong passwords there's
+  one try every 30 seconds, on top of the wait for each address. A browser that has logged in before isn't
+  held up by them: a second cookie, `fk_known`, says so. It lasts a year and logs nobody in.
+- **New password hashes take three times the work** (scrypt with p=3). Your password and hash keep working,
+  but the hash stays as it is until you make a new one: run `npm run password`, put the new hash in place of
+  the old one, and restart the desk. The password can stay the same; everyone logs in once more. Checking a
+  password takes about half a second on a small NAS, and no more memory than before.
+- keeperkit 0.10.0. **After updating, run `npm install` and restart the desk**; with Docker,
+  `docker compose up -d --build`.
+
 ## [0.5.2] - 2026-12-22
 
 - **A security update: install it soon.** The fixes are in keeperkit 0.9.1, which this version uses.
