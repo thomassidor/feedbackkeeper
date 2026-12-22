@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Only a few passwords are checked at once.** More logins at the same moment are refused at once
+  ("Too many logins at once"), at most 2 from one address, so a flood of guesses can't use up the
+  computer's memory or keep anyone else out. keeperkit 0.8.0, the version our other apps use.
+- **`trustProxy: "private"` no longer counts Tailscale (100.64.0.0/10) or link-local addresses as
+  proxies.** A device there isn't your proxy, and believing it let it choose its own address for the
+  wait after wrong passwords. Give such a proxy's address itself.
 - **Behind a reverse proxy, the wait after wrong passwords goes by each visitor.** Set `trustProxy` in
   `config.json` (or `FEEDBACKKEEPER_TRUST_PROXY`) to `"loopback"` for a proxy on the same computer, or its
   addresses. Until now every visitor came from the proxy's address, so one person's wrong passwords made

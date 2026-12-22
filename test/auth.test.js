@@ -214,5 +214,12 @@ test("behind a trusted proxy, the wait after wrong passwords goes by each visito
     assert.equal(r.status, 429, "the same visitor waits, whatever they put in front");
     r = await s.call("POST", "/api/login", { body: { password: PASSWORD }, ...via("203.0.113.6") });
     assert.equal(r.status, 200, "someone else doesn't");
+
+    // Many tries at once from one visitor: two are checked, the rest refused at once; someone else still gets in.
+    const flood = Array.from({ length: 10 }, () => s.call("POST", "/api/login", { body: { password: "guess" }, ...via("203.0.113.7") }));
+    const other = s.call("POST", "/api/login", { body: { password: PASSWORD }, ...via("203.0.113.8") });
+    const statuses = (await Promise.all(flood)).map((x) => x.status);
+    assert.equal(statuses.filter((x) => x === 503).length, 8, statuses.join(" "));
+    assert.equal((await other).status, 200);
   } finally { await s.stop(); }
 });

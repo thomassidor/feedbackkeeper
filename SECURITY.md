@@ -27,8 +27,10 @@ It assumes:
 ## How it protects itself
 
 - The password is stored as a scrypt hash (`npm run password`). Wrong passwords make the next try
-  from the same address wait, doubling up to a minute. Sessions are kept in memory, in `HttpOnly`,
-  `SameSite=Strict` cookies (`Secure` behind HTTPS), and end when the desk restarts.
+  from the same address wait, doubling up to a minute, and only a few logins are checked at once
+  (at most 2 from one address). Sessions are signed `HttpOnly`, `SameSite=Strict` cookies
+  (`Secure` behind HTTPS), with the key in `data/session-key.json`; **Log out** and a new password
+  end every session.
 - Changes (anything but reading) whose `Origin` is another website are refused, so a page you
   visit can't use the desk through your browser.
 - Without a password, it only answers to host names a website can't have (`localhost`, IP
