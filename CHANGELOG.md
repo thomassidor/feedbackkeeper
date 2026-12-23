@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 - **Setting up a new desk takes 7 steps instead of 13,** and [SETUP.md](SETUP.md) goes through them one by one, with
   what you should see, what to do when it goes wrong, and then your phone, updating, backups and restoring.
 - **A new desk opens on a setup page.** It shows which agent is installed and signed in, with the command to
@@ -202,7 +204,8 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.1...v0.5.2
