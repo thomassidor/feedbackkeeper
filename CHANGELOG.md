@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 - **Setting up a new desk takes 7 steps instead of 13,** and [SETUP.md](SETUP.md) goes through them one by one, with
   what you should see, what to do when it goes wrong, and then your phone, updating, backups and restoring.
 - **A new desk opens on a setup page.** It shows which agent is installed and signed in, with the command to
