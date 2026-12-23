@@ -3,11 +3,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createSessions } from "keeperkit/auth";
 import { hashPassword, checkPassword } from "../lib/auth.js";
 import { freePort } from "./free-port.js";
 
@@ -298,6 +300,41 @@ test("a session lasts through a restart; logging out logs out every browser, and
   try {
     assert.equal((await s.ready).ok, true, s.log());
     assert.equal((await s.call("GET", "/api/state", { cookie: laptop })).status, 401, "a new password logs everyone out");
+  } finally { await s.stop(); }
+});
+
+test("a login that's used is renewed for 30 days at a time, and ends a year after it began", async () => {
+  // Cookies as the desk makes them, from its key and password, at any age.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-auth-")), DAY = 864e5;
+  fs.writeFileSync(path.join(dir, "session-key.json"), JSON.stringify({ secret: "ab".repeat(32), version: 1 }));
+  const sessions = createSessions({ secret: crypto.createHmac("sha256", "ab".repeat(32)).update(HASH).digest("hex"), cookieName: "fk_session" });
+  const at = (set) => sessions.read({ headers: { cookie: set.split(";")[0] } });
+  const days = (ms) => Math.round((ms - Date.now()) / DAY * 100) / 100;
+  const s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: HASH }, dir);
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    // What the desk answers to a login that began `began` days ago and has `left` days to go. renewed: false for a
+    // cookie from the login itself (and from before 0.9.0), which doesn't say when it began.
+    const use = async (began, left, renewed = true) => {
+      const cookie = sessions.issue({ headers: {} }, { subject: "desk", version: 1, days: left, ...(renewed && { start: Date.now() - began * DAY }) }).split(";")[0];
+      const r = await s.call("GET", "/api/state", { cookie });
+      assert.equal(r.status, 200);
+      return r.cookies.length ? { left: days(at(r.cookies[0]).expires), began: -days(at(r.cookies[0]).start), maxAge: Number(/Max-Age=(\d+)/.exec(r.cookies[0])[1]) } : null;
+    };
+    const near = (r, left, began) => {
+      assert.ok(r, "renewed");
+      assert.ok(Math.abs(r.left - left) < 0.02 && Math.abs(r.began - began) < 0.02 && Math.abs(r.maxAge / 86400 - left) < 0.02, JSON.stringify(r));
+    };
+    assert.equal(await use(0.5, 29.5, false), null, "not within a day of the login");
+    near(await use(10, 20, false), 30, 10);
+    near(await use(100, 28), 30, 100);
+    assert.equal(await use(100, 29.5), null, "nor within a day of a renewal");
+    near(await use(350, 5), 15, 350);
+    assert.equal(await use(350, 14.5), null, "not for less than a day more");
+    assert.equal(await use(364, 1), null, "nor past the year");
+    // The year is over: the cookie has expired, and it can't be made to last longer.
+    const over = sessions.issue({ headers: {} }, { subject: "desk", version: 1, days: -0.001, start: Date.now() - 365 * DAY }).split(";")[0];
+    assert.equal((await s.call("GET", "/api/state", { cookie: over })).status, 401);
   } finally { await s.stop(); }
 });
 

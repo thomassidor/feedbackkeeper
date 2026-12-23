@@ -124,7 +124,7 @@ Any program can triage: a script around a local model, another agent's CLI, or a
 "agentCommand": { "command": "python3", "args": ["/home/me/triage.py"], "name": "Local LLM" }
 ```
 
-It gets the prompt on stdin, ending with the JSON schema the answer must match. The schema is also in a file named by `FEEDBACKKEEPER_SCHEMA`, and the model from the Settings page is in `FEEDBACKKEEPER_MODEL`. It prints the JSON object on stdout (prose around it or a code fence is fine; the desk finds the object). An answer that doesn't fit is sent back once with what's wrong. `name` is how the log and the desk call it.
+It gets the prompt on stdin, ending with the JSON schema the answer must match. The schema is also in a file named by `FEEDBACKKEEPER_SCHEMA`, and the model from the Settings page is in `FEEDBACKKEEPER_MODEL`. It prints the JSON object on stdout (prose around it or a code fence is fine; the desk finds the object). An answer that doesn't fit is sent back once with what's wrong. `name` is how the log and the desk call it. A `command` that is only a name is looked for on `PATH`; one in the desk's own folder needs its path (`"./tool"`, or `".\\tool"` on Windows).
 
 **Add feedback** takes a pasted message (an email, a DM, an App Store review) or one of your own ideas for the project you pick and files it the same way.
 
@@ -276,7 +276,7 @@ You can set it up from outside the browser instead. `npm run password` asks for 
 
 A desk that listens on the network without a password shows only a setup page. It asks for the **setup code** in the desk's log (new at every start) and a password, so nobody else can claim it first.
 
-Everyone who opens the desk logs in first; a login lasts 30 days from when it was last used, through restarts. Wrong passwords make the next try from the same address wait longer (up to a minute). After 20 wrong ones from anywhere, there's one try every 30 seconds for browsers that haven't logged in before; one that has isn't held up by them. A new password logs every other device out; **Log out** is on the Settings page, and logs out every browser.
+Everyone who opens the desk logs in first; a login lasts 30 days from when it was last used, through restarts, and at most a year. Wrong passwords make the next try from the same address wait longer (up to a minute). After 20 wrong ones from anywhere, there's one try every 30 seconds for browsers that haven't logged in before; one that has isn't held up by them. A new password logs every other device out; **Log out** is on the Settings page, and logs out every browser.
 
 A hash from an older version keeps working. To have it as strong as new ones (`scrypt:32768:8:3:…`), choose the password again (the same one if you like) with `npm run password`, and replace the old hash if it's in `config.json` or the environment. Everyone logs in once more after that.
 
