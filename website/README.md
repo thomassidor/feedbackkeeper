@@ -6,6 +6,7 @@ there is to keep up to date.
 ```sh
 npm run site                          # http://127.0.0.1:4340, rebuilt on every reload
 npm run deploy:website -- --dry-run   # build for the real address and show the deploy command
+npm run deploy:website -- --help      # what it takes; any other argument stops it
 ```
 
 - `index.html` and `site.css` are the site; there is no generator, and the only script is the

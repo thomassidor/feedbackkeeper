@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run deploy:website [-- --dry-run]
+// npm run deploy:website [-- --dry-run | --help]
 // Builds the website for its real address and hands the folder to your own deploy command. Both are yours,
 // so they live outside the repository: in the environment or in deploy/local.env (gitignored;
 // FEEDBACKKEEPER_LOCAL_ENV names another file), for example
@@ -9,10 +9,23 @@
 //
 // {dir} becomes the built folder. FEEDBACKKEEPER_WEBSITE_AUTHOR_NAME and _AUTHOR_URL, if set, put who made the
 // site in the footer. --dry-run builds it and prints the command.
+// Any other argument stops it: a mistyped one must not put the site live.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { buildSite, ROOT } from "./build.js";
+
+const args = process.argv.slice(2);
+const usage = `npm run deploy:website                  build the website and run your deploy command
+npm run deploy:website -- --dry-run     build it, and only show the command
+npm run deploy:website -- --help        this text
+
+The site's address and the deploy command are your own settings: website/README.md says which, and where they go.`;
+if (args.includes("--help") || args.includes("-h")) { console.log(usage); process.exit(0); }
+const unknown = args.filter((a) => a !== "--dry-run");
+if (unknown.length) { console.error(`Nothing was deployed. Unknown argument: ${unknown.join(" ")}\n\n${usage}`); process.exit(2); }
+// Without the "--" (PowerShell drops it), npm keeps the flag to itself and only says so in the environment.
+const dryRun = args.includes("--dry-run") || process.env.npm_config_dry_run === "true";
 
 const localEnv = process.env.FEEDBACKKEEPER_LOCAL_ENV || path.join(ROOT, "deploy", "local.env");
 // KEY=value lines; # comments; values may be quoted.
@@ -37,7 +50,7 @@ const name = optional("FEEDBACKKEEPER_WEBSITE_AUTHOR_NAME"), authorUrl = optiona
 const dir = buildSite(url, name && authorUrl ? { name, url: new URL(authorUrl).href } : undefined);
 const command = template.replaceAll("{dir}", `"${dir}"`);
 console.log(`Built the website for ${url}`);
-if (process.argv.includes("--dry-run")) { console.log(`Would run: ${command}`); process.exit(0); }
+if (dryRun) { console.log(`Would run: ${command}`); process.exit(0); }
 const { status, error } = spawnSync(command, { shell: true, stdio: "inherit" });
 if (error) throw error;
 if (status !== 0) process.exit(status ?? 1);
