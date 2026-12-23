@@ -15,6 +15,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: [22, 24]
+        include:
+          - { os: macos-latest, node: 24 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,10 +62,11 @@ jobs:
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:4321/api/state >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:4321/api/state | grep -q '"projects":\[\]'
           curl -fsS http://127.0.0.1:4321/ | grep -q Feedbackkeeper
-          # Without a password or FEEDBACKKEEPER_NO_PASSWORD it refuses to listen on the network.
-          ! docker run --rm feedbackkeeper:ci
           docker logs fk
           docker rm -f fk
+      # SETUP.md's Docker steps with the real compose.yaml: this computer only, the network with a setup code, back up, restore.
+      - name: Compose
+        run: docker tag feedbackkeeper:ci feedbackkeeper && ./test/compose.sh
       # Only main saves them (400 MB); pull requests read main's.
       - name: Pick the layers to save
         if: github.ref == 'refs/heads/main'

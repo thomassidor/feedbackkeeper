@@ -1,7 +1,7 @@
 # Feedbackkeeper in a container, with the triage agents' CLIs. Build from the repo root:
 #   docker build -t feedbackkeeper .
 #   docker build --build-arg AGENT_CLIS=codex -t feedbackkeeper .     # only the ones you use
-# compose.yaml runs it; the README's "Docker" says how to sign an agent in.
+# compose.yaml runs it; SETUP.md says how to sign an agent in.
 FROM node:22-slim
 
 LABEL org.opencontainers.image.source=https://github.com/thomassidor/feedbackkeeper \
@@ -34,7 +34,7 @@ COPY demo demo
 
 # The data and the agents' logins live in volumes: the CLIs keep theirs in the home folder (~/.claude, ~/.codex,
 # ~/.gemini). The server listens on the container's network.
-ENV NODE_ENV=production FEEDBACKKEEPER_DATA=/data HOST=0.0.0.0 PORT=4321
+ENV NODE_ENV=production FEEDBACKKEEPER_DOCKER=1 FEEDBACKKEEPER_DATA=/data HOST=0.0.0.0 PORT=4321
 RUN mkdir -p /data && chown node:node /data /home/node
 USER node
 VOLUME ["/data", "/home/node"]

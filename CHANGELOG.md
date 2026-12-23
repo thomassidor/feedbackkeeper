@@ -6,6 +6,28 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Setting up a new desk takes 7 steps instead of 13,** and [SETUP.md](SETUP.md) goes through them one by one, with
+  what you should see, what to do when it goes wrong, and then your phone, updating, backups and restoring.
+- **A new desk opens on a setup page.** It shows which agent is installed and signed in, with the command to
+  type when it isn't. Paste a link to your feedback, and the project's name and more are filled in; **Start**
+  adds it, syncs and shows the tickets. When the agent of a desk in use can't work, Settings says so too.
+- **`npm start` installs keeperkit by itself,** the first time and after an update, and opens your browser when
+  you start it from a terminal on a computer with a screen (`FEEDBACKKEEPER_OPEN=0` turns that off). `npm run
+  sync`, `demo` and `password` install it too. An old Node.js or a port in use is said in words.
+- **Settings → Other devices opens the desk to your phone:** choose a password, and it shows the address. No
+  hash to copy, no file to edit, no restart. The password can be changed there as well.
+- **A desk on the network without a password starts with only a setup page,** instead of refusing to start. It
+  asks for the setup code in the desk's log, so nobody else can claim it.
+- **Docker:** `FEEDBACKKEEPER_ADDRESS=0.0.0.0` in `.env` opens the desk to the network; `compose.yaml` needs no
+  edits any more. How to restore a backup is written down.
+- `npm run password` saves the hash in `data/access.json` when neither `config.json` nor the environment has
+  one, so a forgotten password is one command and a restart.
+- A source can be read from the last 3 months. A link that was pasted but not added is added when you save.
+- The demo's instructions on the website work: they left out `npm install`.
+- Fixed: a new desk could open on an empty page when it answered faster than the page had loaded.
+- **Nothing to do for a desk in use:** its password, address and settings stay as they are, and what
+  `config.json` and the environment say wins over what's chosen in the browser.
+
 ## [0.7.0] - 2026-12-22
 
 - **The overview has no more holes, and shows projects with something to do first.** Projects with open tickets

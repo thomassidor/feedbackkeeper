@@ -27,7 +27,7 @@
       <div class="pitch">
         <h1>Feedback, sorted. <span>Ready for your coding agent.</span></h1>
         <p>Feedbackkeeper reads what people say about your projects on forums, issue trackers, app stores and Discord, has a coding agent file every message as a <b class="k bug">◆ bug</b>, a <b class="k change">● change</b> or a <b class="k feature">▲ new feature</b>, and hands a ticket to whichever coding agent you use, with your notes, the original posts and their screenshots.</p>
-        <p class="ctas"><a class="btn primary" href="https://github.com/thomassidor/feedbackkeeper">Get it on GitHub</a> <a class="btn" href="#try">Try the demo</a></p>
+        <p class="ctas"><a class="btn primary" href="#setup">Set it up</a> <a class="btn" href="#try">Try the demo</a></p>
       </div>
       <figure class="shot">
         <picture>
@@ -78,15 +78,27 @@
       </div>
     </section>
 
+    <section class="band alt" id="setup">
+      <div class="wrap">
+        <h2>Set it up</h2>
+        <ol class="steps four">
+          <li><h3>Install Node.js</h3><p>The LTS version from <a href="https://nodejs.org">nodejs.org</a>, on Windows, a Mac or Linux.</p></li>
+          <li><h3>Sign in an agent</h3><p><a href="https://claude.com/claude-code">Claude Code</a>, the <a href="https://github.com/openai/codex">Codex CLI</a> or <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a>, with a paid plan or an API key.</p></li>
+          <li><h3>Start the desk</h3><p>Download the <a href="https://github.com/thomassidor/feedbackkeeper/releases/latest">latest release</a>, unpack it, and double-click <code>start.bat</code> on Windows, or type <code>npm start</code> in its folder.</p></li>
+          <li><h3>Paste a link</h3><p>Your browser opens. Paste a link to where your feedback is, press <b>Start</b>, and the first tickets appear.</p></li>
+        </ol>
+        <p class="ctas"><a class="btn primary" href="https://github.com/thomassidor/feedbackkeeper/blob/main/SETUP.md">The steps in full</a></p>
+        <p>They also cover your phone, updating, backups, and Docker for a home server.</p>
+      </div>
+    </section>
+
     <section class="band night" id="try">
       <div class="wrap">
-        <h2>Try it in a minute</h2>
-        <p>The demo is the real desk with three made-up apps and their feedback. Nothing reaches the network or an agent, and it's gone when you stop it.</p>
+        <h2>Or try the demo first</h2>
+        <p>The demo is the real desk with three made-up apps and their feedback. It only needs Node.js. No agent is asked, and it's gone when you stop it.</p>
 <pre><code>git clone https://github.com/thomassidor/feedbackkeeper
 cd feedbackkeeper
 npm run demo        # http://localhost:4330</code></pre>
-        <p>For your own projects you need Node.js 22.13 or newer and a coding agent's CLI, signed in: <a href="https://claude.com/claude-code">Claude Code</a>, the <a href="https://github.com/openai/codex">Codex CLI</a> or <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a>. Then <code>npm install</code> once and <code>npm start</code>, and the desk opens on its Settings page. Or with Docker: <code>docker compose up -d</code>.</p>
-        <p><a class="btn primary" href="https://github.com/thomassidor/feedbackkeeper#readme">Read the guide</a></p>
       </div>
     </section>
   </main>

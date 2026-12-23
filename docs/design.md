@@ -59,7 +59,8 @@ Every text colour meets 4.5:1 on the panel and the page in both themes; the clos
 - **The inbox** on the left: kind chips with counts, search, then the filters (folded behind a button on a phone). A ticket row has its kind colour as a 3 px left edge, the title, then a status pill, its tags and the source reference. A new ticket has a coral dot.
 - **The open ticket** on the right: kind, status and release as selects, the id in mono, the title, tags, where it came from, your notes for the coding agent, then what users reported, the state in the thread and the suggested task. Its actions stick to the bottom of the pane on a solid ground.
 - **Pills** are filled and soft for states that matter (Open, Done, Shipped) and with a hollow dot for ones that are out of your hands (Upstream, Won't do).
-- **Settings** are cards: Projects, Triage, Coding agent, Tokens, This desk. One primary button per card. Delete is outlined in the bug colour, never filled.
+- **A new desk** opens on Settings with two numbered cards, the agent and the first project, and one primary button, **Start**. Everything optional is folded away: a project's other fields under "More about the project", the other cards under "Other settings". What isn't ready says what to type, with Copy.
+- **Settings** are cards: Projects, Triage, Coding agent, Automatic sync, Tokens, Other devices, This desk. One primary button per card. Delete is outlined in the bug colour, never filled.
 - **Toasts** are night in both themes, with a coral dot.
 - **On a phone** (860 px and narrower) the band takes three rows: the mark, name and project; the status beside Add feedback and Sync; then the views. The inbox and the open ticket are one column at a time, with "← All tickets" to go back. Nothing is wider than the screen down to 320 px.
 

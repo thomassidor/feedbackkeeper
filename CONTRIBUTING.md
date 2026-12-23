@@ -6,8 +6,8 @@ an issue first, so we can agree on the approach before you spend time on it.
 ## Setting up
 
 You need Node.js 22.13 or newer and git. Feedbackkeeper has one dependency,
-[keeperkit](https://github.com/thomassidor/keeperkit) (ours, with no dependencies of its own), so run
-`npm install` once.
+[keeperkit](https://github.com/thomassidor/keeperkit) (ours, with no dependencies of its own), which
+`npm start` and `npm run demo` install by themselves; before the tests, run `npm install` once.
 
 ```sh
 npm install      # once: keeperkit

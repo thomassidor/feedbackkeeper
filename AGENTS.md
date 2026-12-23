@@ -25,8 +25,10 @@ browser JavaScript, with one dependency: [keeperkit](https://github.com/thomassi
 | `lib/agents.js` | The agents that can triage (`AGENTS`): what the desk says about each; running them is keeperkit's (`keeperkit/llm`) |
 | `lib/store.js` | `data/db.json` and `data/messages.json`, and upgrading old data |
 | `lib/admin.js` | The Settings page's API: views, checks, saves |
-| `lib/auth.js` | Password, sessions (signed cookies, key in `data/session-key.json`), refusing requests from other websites; the pieces are `keeperkit/auth` and `keeperkit/http` |
-| `public/` | The desk: `index.html`, `app.js` (tickets, releases), `settings.js`, `login.*`, `style.css`, fonts |
+| `lib/auth.js` | Password (`config.json`, the environment, or `data/access.json`), a new desk's setup code, sessions (signed cookies, key in `data/session-key.json`), refusing requests from other websites; the pieces are `keeperkit/auth` and `keeperkit/http` |
+| `scripts/start.js`, `scripts/installed.js` | `npm start` and `start.bat`: Node.js and keeperkit checked, the desk started, the browser opened |
+| `SETUP.md` | The one path from nothing to the first tickets. When a step, a message or a button on that path changes, change it there, and on the website |
+| `public/` | The desk: `index.html`, `app.js` (tickets, releases), `settings.js` (also a new desk's setup page), `login.*`, `setup.*` (choosing the password with the setup code), `style.css`, fonts |
 | `demo/`, `scripts/demo.js` | `npm run demo`: made-up projects and a stand-in for the agent (it answers the way a triage agent would) |
 | `test/` | `node:test` suites; `fake-claude.js` and `fake-agent.js` (Codex, Gemini, a command) stand in for the CLIs |
 | `docs/design.md` | The look and the words; `docs/identity.html` is its visual target |
@@ -34,7 +36,7 @@ browser JavaScript, with one dependency: [keeperkit](https://github.com/thomassi
 ## Commands
 
 ```sh
-npm install                       # once: keeperkit
+npm install                       # once: keeperkit (npm start does it by itself)
 npm test                          # everything, offline, in seconds: run it before you finish
 node --test test/sources.test.js  # one file
 npm run demo                      # see a UI change on made-up data: http://localhost:4330

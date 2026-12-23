@@ -55,6 +55,8 @@ img{max-width:100%;height:auto}
 .steps li:nth-child(1)::before{box-shadow:0 0 0 3px var(--bug)}
 .steps li:nth-child(2)::before{box-shadow:0 0 0 3px var(--change)}
 .steps li:nth-child(3)::before{box-shadow:0 0 0 3px var(--feature)}
+.steps.four{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.steps.four li::before{box-shadow:none}
 .steps p,.card p{color:var(--muted)}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:20px}

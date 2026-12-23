@@ -16,9 +16,24 @@ Feedbackkeeper is a triage desk that runs on your own computer. For each of your
 - **Releases**: tag tickets with a version and copy release notes grouped by kind.
 - Works in a browser on your computer, or on your phone with a password.
 
+## Set it up
+
+**[SETUP.md](SETUP.md) is the way from nothing to your first tickets**, step by step, also if you're not a developer. In short:
+
+1. Install [Node.js](https://nodejs.org) 22.13 or newer.
+2. Install a coding agent's CLI ([Claude Code](https://claude.com/claude-code), the [Codex CLI](https://github.com/openai/codex) or [Gemini CLI](https://github.com/google-gemini/gemini-cli)) and sign it in. All three need a paid plan or an API key.
+3. Get the [latest release](https://github.com/thomassidor/feedbackkeeper/releases/latest) (or `git clone https://github.com/thomassidor/feedbackkeeper`), and in its folder type `npm start`; on Windows, double-click `start.bat`.
+4. Your browser opens on the setup page. Paste a link to where your feedback is, and press **Start**.
+
+[Your phone](SETUP.md#your-phone-and-other-devices), [updating](SETUP.md#update), [backups](SETUP.md#back-up-and-restore) and [Docker](SETUP.md#docker-and-home-servers) are there too.
+
 ## Try it
 
+Only Node.js is needed for the demo:
+
 ```sh
+git clone https://github.com/thomassidor/feedbackkeeper
+cd feedbackkeeper
 npm run demo         # made-up projects and feedback on http://localhost:4330
 ```
 
@@ -34,25 +49,16 @@ The demo is the real desk with three invented apps and their feedback, already t
   <img src="docs/images/phone.png" width="140" alt="The ticket list on a phone">
 </p>
 
-## Requirements
-
-- Node.js 22.13 or newer
-- A coding agent's CLI, installed and signed in, for triage (see "Triage agents"):
-  - [Claude Code](https://claude.com/claude-code) (`claude`)
-  - the [Codex CLI](https://github.com/openai/codex) (`codex`)
-  - [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`gemini`)
-  - or a command of your own that reads a prompt and prints JSON
-
-  Until you pick one in **Settings → Triage**, the desk uses the first of these it finds on your computer.
-
-Then, once, `npm install`: it fetches [keeperkit](https://github.com/thomassidor/keeperkit), the desk's one dependency (ours, with no dependencies of its own), which runs the agents' CLIs and does the login. `start.bat` runs it for you.
-
 ## Run it
 
 ```sh
-npm start            # opens the desk on http://localhost:4321  (on Windows: double-click start.bat)
+npm start            # starts the desk and opens it: http://localhost:4321  (on Windows: double-click start.bat)
 npm run sync         # or sync from the terminal instead of the Sync button
 ```
+
+The first time, and after an update, these also install [keeperkit](https://github.com/thomassidor/keeperkit), the desk's one dependency (ours, with no dependencies of its own), which runs the agents' CLIs and does the login. `npm start` opens the browser when you start it from a terminal on a computer with a screen; `npm start -- --no-open` or `FEEDBACKKEEPER_OPEN=0` keeps it from doing that. A service can run `node server.js` directly.
+
+Until you pick an agent in **Settings → Triage** or on the setup page, the desk uses the first of Claude Code, Codex and Gemini CLI it finds on your computer. A command of your own that reads a prompt and prints JSON works too (see "Triage agents").
 
 Press **Sync** in the desk. It:
 
@@ -64,7 +70,7 @@ A sync with a handful of new posts typically uses a few cents' worth of model us
 
 ### Updating
 
-Get the new code (`git pull`, or the new version's download), then run `npm install` and restart the desk. If the new version needs another keeperkit than the one you have, `npm start`, `npm run sync`, `npm run demo` and `npm run password` stop and say so until you've run it; `start.bat` runs it for you. With Docker: `docker compose up -d --build`. What changed is in [CHANGELOG.md](CHANGELOG.md).
+Get the new code (`git pull`, or the new version's download with your `data/` and `config.json` moved into it) and restart the desk: it installs what the new version needs. With Docker: `docker compose up -d --build`. [SETUP.md](SETUP.md#update) has the steps, and [CHANGELOG.md](CHANGELOG.md) what changed.
 
 ## Automatic sync and webhooks
 
@@ -124,7 +130,7 @@ It gets the prompt on stdin, ending with the JSON schema the answer must match. 
 
 ## Projects and sources
 
-Set them up on the **Settings** page (top right, or `/#settings`). A new desk opens there. **Add project** asks for the name, the repo and its local checkout, a sentence on what it is and what to tag tickets with; then paste a link to each place its feedback is (a forum topic, category or tag; a repo on GitHub, GitLab, Codeberg, Forgejo or Gitea, or its GitHub Discussions; an app on the App Store or Google Play; a Discord channel), press **Check**, and the desk looks it up before you add it. For each source you can give your username there, choose whether to triage everything already there or only what's new from today, and, depending on the kind, only read issues with certain labels, discussions in certain categories, or reviews from certain countries' App Stores. A link to a site of your own is checked to see whether it's a GitLab or a Forgejo/Gitea.
+Set them up on the **Settings** page (top right, or `/#settings`). A new desk opens there with only what it needs first: your agent, and a link to your first project's feedback. **Add project** asks for a name; the repo and its local checkout, a sentence on what it is and what to tag tickets with are optional, and a repo's link fills some of them in. Paste a link to each place its feedback is (a forum topic, category or tag; a repo on GitHub, GitLab, Codeberg, Forgejo or Gitea, or its GitHub Discussions; an app on the App Store or Google Play; a Discord channel), and the desk looks it up before you add it. For each source you can give your username there, choose whether to triage everything already there, the last 3 months or only what's new from today, and, depending on the kind, only read issues with certain labels, discussions in certain categories, or reviews from certain countries' App Stores. A link to a site of your own is checked to see whether it's a GitLab or a Forgejo/Gitea.
 
 Once a source has been read, it keeps pointing at the same place: to read somewhere else, remove it and add the new place. A removed source's tickets and messages stay, and if you add it back it carries on where it was. A project with tickets can be turned off but not deleted.
 
@@ -218,9 +224,9 @@ Triage runs through the agent's CLI, which uses the account it's signed in to. T
 
 For Claude Code:
 
-1. Sign in once with that folder. In PowerShell, run the line below, type `/login`, sign in with the account you want, then exit:
+1. Sign in once with that folder. In PowerShell (on a Mac or Linux: `CLAUDE_CONFIG_DIR=~/.claude-personal claude auth login`):
    ```powershell
-   $env:CLAUDE_CONFIG_DIR = "$HOME\.claude-personal"; claude
+   $env:CLAUDE_CONFIG_DIR = "$HOME\.claude-personal"; claude auth login
    ```
 2. Put `~/.claude-personal` in **Settings → Triage → Claude config folder** (or set `"claude": { "configDir": "~/.claude-personal" }` in `config.json`). **Check login** shows which account it is.
 
@@ -239,7 +245,7 @@ Projects and sources are in `data/settings.json` (above). How the server runs is
 - `googlePlay.serviceAccountFile` (or `GOOGLE_PLAY_SERVICE_ACCOUNT`): needed for Google Play sources, the path to a service account's JSON key; see "Google Play". App Store reviews need nothing.
 - `triage.agent` (`claude`, `codex`, `gemini`, `command`, or `auto`, the default: the first CLI found), `triage.batchSize` (messages per call) and each agent's `model` and `configDir` (see "Triage agents" and "Two accounts") are defaults: the Settings page sets them over these, in `data/settings.json` (`triage`). `CLAUDE_MODEL` in the environment wins for Claude Code. The agents' commands (`claude.command`, `codex.command`, `gemini.command`, `agentCommand`) and `triage.timeoutSeconds` can only be set here, not from a browser. (Older config files had `claude.batchSize` and `claude.timeoutSeconds`; they still work.)
 - The triage instructions, what the agent is told to do with each batch of messages, are on the Settings page's Triage card. Change them there (`{project}` becomes the project's name, `{tags}` its tags) or put the default back with **Default instructions**. They're saved as `triage.prompt` in `data/settings.json` only while they differ from the default. Each project's name, description, your usernames, its notes, the tickets and the new messages are always added around them, and the answer's shape (bug, change or feature, the statuses, the fields) is fixed by a JSON schema, so instructions can steer the agent but can't break the desk. They apply to new syncs; filed tickets stay as they are.
-- `port`: 4321 by default. `host` (or `HOST`): `127.0.0.1` by default, so only this computer can open the desk; `0.0.0.0` opens it to the network, which needs a password (below).
+- `port`: 4321 by default. `host` (or `HOST`): `127.0.0.1` by default, so only this computer can open the desk; `0.0.0.0` opens it to the network, with a password (below). Set here, it can't be changed under **Settings → Other devices**.
 - `password.hash` (or `FEEDBACKKEEPER_PASSWORD_HASH`), `hosts`, `trustProxy`: see "Other devices".
 
 ## Google Play
@@ -264,17 +270,17 @@ A text channel is read with its threads; a forum channel's posts are read as thr
 
 ## Other devices
 
-On `127.0.0.1` only the computer the desk runs on can open it, and nobody logs in. To use it from a phone or another computer, listen on the network and set a password:
+On `127.0.0.1` only the computer the desk runs on can open it, and nobody logs in. **Settings → Other devices** opens it to your network with a password you choose, and shows the address for your phone ([SETUP.md](SETUP.md#your-phone-and-other-devices)). That's kept in `data/access.json`: the password's hash and the address to listen on.
 
-```sh
-npm run password     # asks for a password (10 characters or more) and prints its hash
-```
+You can set it up from outside the browser instead. `npm run password` asks for a password (10 characters or more), saves its hash in `data/access.json` and prints it. To keep the hash elsewhere, put it in `config.json` as `"password": { "hash": "scrypt:…" }`, or in the environment as `FEEDBACKKEEPER_PASSWORD_HASH`, and set `host` to `0.0.0.0`; these win over what's chosen in the browser.
 
-Put the hash in `config.json` as `"password": { "hash": "scrypt:…" }`, or in the environment as `FEEDBACKKEEPER_PASSWORD_HASH`, set `host` to `0.0.0.0`, and restart the desk. Everyone who opens it then logs in first; a login lasts 30 days from when it was last used, through restarts. Wrong passwords make the next try from the same address wait longer (up to a minute). After 20 wrong ones from anywhere, there's one try every 30 seconds for browsers that haven't logged in before; one that has isn't held up by them. To change the password, make a new hash and restart; **Log out** is on the Settings page.
+A desk that listens on the network without a password shows only a setup page. It asks for the **setup code** in the desk's log (new at every start) and a password, so nobody else can claim it first.
 
-A hash from an older version keeps working. To have it as strong as new ones (`scrypt:32768:8:3:…`), run `npm run password` again, with the same password if you like, and replace the old hash. Everyone logs in once more after that.
+Everyone who opens the desk logs in first; a login lasts 30 days from when it was last used, through restarts. Wrong passwords make the next try from the same address wait longer (up to a minute). After 20 wrong ones from anywhere, there's one try every 30 seconds for browsers that haven't logged in before; one that has isn't held up by them. A new password logs every other device out; **Log out** is on the Settings page, and logs out every browser.
 
-Without a password the desk won't listen on the network. On a network where everyone may use it, start it with `FEEDBACKKEEPER_NO_PASSWORD=1` (or `"password": { "none": true }`) instead; it says so when it starts.
+A hash from an older version keeps working. To have it as strong as new ones (`scrypt:32768:8:3:…`), choose the password again (the same one if you like) with `npm run password`, and replace the old hash if it's in `config.json` or the environment. Everyone logs in once more after that.
+
+On a network where everyone may use the desk, start it with `FEEDBACKKEEPER_NO_PASSWORD=1` (or `"password": { "none": true }`), and nobody logs in; it says so when it starts.
 
 Whatever the setting, the desk refuses changes sent by pages on other websites, and when nobody logs in it only answers to names a website can't have: `localhost`, IP addresses, one-word names like `nas`, and names ending in `.local`, `.lan`, `.home`, `.internal` or `.home.arpa`. If you open it by another name (a Tailscale name, say) without a password, list it in `config.json`: `"hosts": ["desk.example.ts.net"]` (or `FEEDBACKKEEPER_HOSTS`, comma-separated). Behind a reverse proxy with HTTPS, pass `X-Forwarded-Proto` so the login cookie is only sent over HTTPS. Tell the desk which proxy it is, in `config.json` as `"trustProxy": "loopback"` (a proxy on the same computer; or `"private"`, addresses and CIDRs, comma-separated, or the number of proxies in a row) or as `FEEDBACKKEEPER_TRUST_PROXY`: then the wait after wrong passwords goes by each visitor's address, not the proxy's, so one visitor's wrong tries don't make everyone wait.
 
@@ -282,23 +288,12 @@ The desk itself speaks plain HTTP. On a home network that's usually fine; anywhe
 
 ## Docker
 
-The image has the desk and the CLIs of Claude Code, Codex and Gemini CLI. To build it with only the ones you use, set `AGENT_CLIS` in `compose.yaml` (or `docker build --build-arg AGENT_CLIS=codex .`). With Docker Compose, from a checkout:
+[SETUP.md](SETUP.md#docker-and-home-servers) has the steps, from `docker compose up -d` to signing an agent in, the network, backups and restoring. The rest:
 
-```sh
-docker compose up -d                              # the desk on http://localhost:4321
-```
-
-Then sign your agent in once, inside the container:
-
-```sh
-docker compose exec -it feedbackkeeper codex login --device-auth    # Codex: open the link, enter the code
-docker compose exec -it feedbackkeeper claude                       # Claude Code: type /login, sign in, then /exit
-docker compose exec -it feedbackkeeper gemini                       # Gemini CLI: pick how to sign in, then /quit
-```
-
-The logins are kept in the `agents` volume, the desk's data in the `data` volume; back the data up with `docker compose cp feedbackkeeper:/data ./feedbackkeeper-backup`. Instead of signing in inside the container, you can put a key or token in a `.env` file next to `compose.yaml`: `CLAUDE_CODE_OAUTH_TOKEN=…` (from `claude setup-token` on any computer with Claude Code) or `GEMINI_API_KEY=…`; for Codex with an API key, run `docker compose exec feedbackkeeper sh -c 'printenv OPENAI_API_KEY | codex login --with-api-key'` with the key in `.env`. The other tokens go there too (`GITHUB_TOKEN`, `GITLAB_TOKEN`, `FORGEJO_TOKEN`, `DISCORD_TOKEN`). For Google Play, mount the key file into the container and set `GOOGLE_PLAY_SERVICE_ACCOUNT` to its path inside it.
-
-`compose.yaml` publishes the port on `127.0.0.1` only, so no password is needed. To use the desk from other devices, make a password hash (`docker compose run --rm feedbackkeeper npm run password`), put it in `.env` as `FEEDBACKKEEPER_PASSWORD_HASH=scrypt:…`, remove `FEEDBACKKEEPER_NO_PASSWORD` from `compose.yaml` and publish the port as `"4321:4321"` (see "Other devices").
+- **The agents in the image** are Claude Code, Codex and Gemini CLI. To build it with only the ones you use, set `AGENT_CLIS` in `compose.yaml` (or `docker build --build-arg AGENT_CLIS=codex .`).
+- **Two volumes:** the agents' logins are in `agents`, the desk's data in `data`.
+- **Keys and tokens** go in a `.env` file next to `compose.yaml`. Instead of signing in inside the container: `CLAUDE_CODE_OAUTH_TOKEN=…` (from `claude setup-token` on any computer with Claude Code) or `GEMINI_API_KEY=…`; for Codex with an API key, run `docker compose exec feedbackkeeper sh -c 'printenv OPENAI_API_KEY | codex login --with-api-key'` with the key in `.env`. The sources' tokens go there too (`GITHUB_TOKEN`, `GITLAB_TOKEN`, `FORGEJO_TOKEN`, `DISCORD_TOKEN`). For Google Play, mount the key file into the container and set `GOOGLE_PLAY_SERVICE_ACCOUNT` to its path inside it.
+- **Who can open it:** `compose.yaml` publishes the port on `127.0.0.1`, so only this computer, without a password. `FEEDBACKKEEPER_ADDRESS=0.0.0.0` in `.env` opens it to the network, and the desk then asks for its setup code and a password. Set it there, not in `ports`: the desk goes by it. A hash of your own can be in `.env` as `FEEDBACKKEEPER_PASSWORD_HASH=scrypt:…`.
 
 In a container, **Open in Claude Code** and **Open in Cursor** still open the app on the computer you're browsing from, in the project's local checkout. A brief's image paths, and the file a long brief is saved to, are inside the container, though, so the agent on your computer can't open them; short briefs and the original messages come through whole. Copy or **Download .md** works the same for any agent.
 
@@ -324,18 +319,20 @@ sync.js             command-line sync
 lib/settings.js     projects and sources     lib/sources/    one file per kind of source
 lib/admin.js        the settings page's checks and saves
 lib/auth.js         password, login and refusing other websites' requests
-scripts/password.js npm run password: makes a password hash
+scripts/password.js npm run password: a new password, from the terminal
+scripts/start.js    npm start: starts the desk and opens the browser     scripts/installed.js   what it needs, installed
 scripts/demo.js     npm run demo         demo/           its made-up projects and stand-in agent
 lib/images.js       image downloads          lib/triage.js   the triage prompt, schema and merge
 lib/agents.js       the triage agents: Claude Code, Codex, Gemini CLI, your own command (run through keeperkit)
 lib/sync.js         one sync run             lib/store.js    JSON storage and data upgrades
 lib/schedule.js     automatic sync           lib/notify.js   webhooks after a sync
+SETUP.md            from nothing to the first tickets, and what follows
 public/             the desk UI, with its fonts (public/fonts/) and favicon
 assets/brand/       the marks, see docs/design.md
 docs/               design.md (the look), identity.html (its visual target), images/ (screenshots of the demo)
 website/            the project's one-page website (website/README.md)
 Dockerfile, compose.yaml   the container (see "Docker")
-data/               created on first run: settings.json, db.json, messages.json, images/ (back this folder up)
+data/               created on first run: settings.json, db.json, messages.json, access.json, images/ (back this folder up)
 test/               offline tests, fake agent CLIs, sandbox sync runner
 sandbox/            scratch copy of data/ used by npm run sync:sandbox (safe to delete)
 ```

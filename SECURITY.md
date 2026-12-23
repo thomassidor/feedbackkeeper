@@ -14,8 +14,9 @@ Feedbackkeeper is a desk for one person (or a small team) on their own computer 
 It assumes:
 
 - **By default only this computer can open it.** It listens on `127.0.0.1`, and nobody logs in.
-- **On the network, it has a password.** It won't listen beyond `127.0.0.1` without one, unless
-  you start it with `FEEDBACKKEEPER_NO_PASSWORD=1` on a network where everyone may use it. It
+- **On the network, it has a password.** Without one, a desk that listens beyond `127.0.0.1` shows
+  only a setup page, unless you start it with `FEEDBACKKEEPER_NO_PASSWORD=1` on a network where
+  everyone may use it. There is no default password. It
   speaks plain HTTP: anywhere but a home network, put it behind a reverse proxy with HTTPS, or
   reach it over a VPN. Don't expose it to the internet.
 - **Everyone who can open it can do everything**: read and edit tickets, change projects and
@@ -26,7 +27,14 @@ It assumes:
 
 ## How it protects itself
 
-- The password is stored as a scrypt hash (`npm run password`; N=2^15, r=8, p=3). Wrong passwords make
+- A new desk on the network can only be claimed with the setup code in its log: eight random characters,
+  new at every start and never sent to a browser. A wrong code makes the next try from that address wait.
+  Until then nothing else of the desk answers, and a password can't be set from another website.
+- On `127.0.0.1` nobody logs in, so anyone using that computer can choose the password under
+  **Settings → Other devices**, which also opens the desk to the network. Changing it later needs the
+  current one.
+- The password is stored as a scrypt hash (in `data/access.json`, readable only by the desk's user, or in
+  `config.json` or the environment; N=2^15, r=8, p=3). Wrong passwords make
   the next try from the same address wait, doubling up to a minute. From all addresses together there
   are 20 wrong tries, then one every 30 seconds; a browser that has logged in before has its own, so
   strangers' guesses don't keep you out. Only a few logins are checked at once (at most 2 from one
@@ -56,4 +64,4 @@ It assumes:
 - **Nothing else.** No analytics, no update checks.
 
 `data/` holds what people wrote, as fetched (public posts and issues, and anything pasted in), and
-your notes. Back it up and treat it like the sources it came from.
+your notes, and the password's hash. Back it up and treat it like the sources it came from.
