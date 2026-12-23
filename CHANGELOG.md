@@ -24,6 +24,7 @@ All notable changes are listed here. The format follows
   one, so a forgotten password is one command and a restart.
 - A source can be read from the last 3 months. A link that was pasted but not added is added when you save.
 - The demo's instructions on the website work: they left out `npm install`.
+- `config.example.json` leaves out `host` and `password`: a copy with them would keep Settings → Other devices from working.
 - Fixed: a new desk could open on an empty page when it answered faster than the page had loaded.
 - **Nothing to do for a desk in use:** its password, address and settings stay as they are, and what
   `config.json` and the environment say wins over what's chosen in the browser.
