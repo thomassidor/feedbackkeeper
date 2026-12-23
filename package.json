@@ -8,7 +8,7 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "prestart": "node scripts/installed.js",
-    "start": "node server.js",
+    "start": "node scripts/start.js",
     "presync": "node scripts/installed.js",
     "sync": "node sync.js",
     "sync:sandbox": "node test/sandbox-sync.js",
@@ -18,7 +18,7 @@
     "demo": "node scripts/demo.js",
     "site": "node website/build.js --serve",
     "deploy:website": "node website/deploy.js",
-    "test": "node --test test/sync.test.js test/sources.test.js test/more-sources.test.js test/agents.test.js test/autosync.test.js test/design.test.js test/auth.test.js test/demo.test.js test/site.test.js test/releases.test.js test/tickets.test.js test/installed.test.js"
+    "test": "node --test test/sync.test.js test/sources.test.js test/more-sources.test.js test/agents.test.js test/autosync.test.js test/design.test.js test/auth.test.js test/demo.test.js test/site.test.js test/releases.test.js test/tickets.test.js test/installed.test.js test/start.test.js"
   },
   "dependencies": { "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.10.0.tar.gz" }
 }

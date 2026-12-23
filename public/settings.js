@@ -6,7 +6,11 @@ let draft = null;      // the project being edited: a copy, with isNew for one t
 let draftStart = "";   // the draft as it was opened, to tell whether leaving it loses changes
 let found = null;      // a checked source, waiting for "Add source"
 let checking = false;
+let checks = null;     // GET /api/agents: which agents are installed and signed in
+let setupAgent = null; // the one picked on a new desk's setup page
 
+// A desk without a project shows the setup page: the agent, the first project, and the rest folded away.
+const settingUp = () => S && !S.projects.length;
 const slug = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 // Initials of the name ("Light Keeper" → "lk"), or its first two letters.
 const initials = (s) => { const w = slug(s).split("-").filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join("") : (w[0] || "").slice(0, 2)).slice(0, 8); };
@@ -43,6 +47,9 @@ function freeSourceId(kind, fingerprint, type) {
   for (let i = 1; ; i++) { const id = i === 1 ? base : `${base}-${i}`; if (!taken.has(id)) return id; }
 }
 
+// The page scrolls inside its own box; on a phone the window does.
+const toTop = () => { $("#settingsView").scrollTop = 0; window.scrollTo(0, 0); };
+
 /* ---------- render ---------- */
 async function renderSettings() {
   const v = $("#settingsView");
@@ -52,16 +59,110 @@ async function renderSettings() {
   }
   if (!S.projects.length && !draft) newDraft();
   const typed = $("#triageForm")?.elements.prompt.value; // unsaved instructions survive a re-render
-  v.innerHTML = `<div class="setwrap">
-    ${draft ? projectEditor() : projectList()}
-    ${triageCard()}
+  const cards = `${triageCard()}
     ${handoffCard()}
     ${autoCard()}
     ${tokenCard()}
-    ${deskCard()}
+    ${accessCard()}
+    ${deskCard()}`;
+  const othersOpen = $("#otherSettings")?.open;
+  v.innerHTML = settingUp() ? `<div class="setwrap">
+    <div id="agentStep">${agentStep()}</div>
+    ${projectStep()}
+    <details id="otherSettings" ${othersOpen ? "open" : ""}><summary>Other settings</summary><div class="setwrap">${cards}</div></details>
+  </div>` : `<div class="setwrap">
+    <div id="agentStep">${agentNotice()}</div>
+    ${draft ? projectEditor() : projectList()}
+    ${cards}
   </div>`;
+  if (!checks) checkAgents();
   if (draft) fillDraft();
   const cf = $("#triageForm"); if (cf) cf.elements.prompt.value = typed ?? (S.triage.prompt || S.triage.defaultPrompt);
+}
+
+/* ---------- the agent: is it there, is it signed in, and if not, what to type ---------- */
+let agentsAsked = 0;
+async function checkAgents() {
+  agentsAsked = Date.now();
+  try { checks = await api("/api/agents"); } catch (e) { checks = checks || { agents: [], error: e.message }; }
+  drawAgents();
+}
+// Only this part of the page, so what's typed in the rest stays.
+function drawAgents() {
+  const box = $("#agentStep"); if (!box || !S) return;
+  box.innerHTML = settingUp() ? agentStep() : agentNotice();
+  const go = $("#startBtn"); if (go) go.textContent = startLabel();
+  const hint = $("#startHint"); if (hint) hint.textContent = startHint();
+}
+// Ready: signed in, or there without a way to say so (Gemini CLI, a command of your own).
+const agentReady = (a) => !!a?.found && a.loggedIn !== false;
+function pickedAgent() {
+  const list = checks?.agents || [];
+  if (setupAgent && list.some((a) => a.id === setupAgent)) return list.find((a) => a.id === setupAgent);
+  const chosen = list.find((a) => a.chosen);
+  return agentReady(chosen) ? chosen : list.find((a) => a.found && a.loggedIn) || chosen || list[0];
+}
+const cmd = (text) => `<span class="cmd"><code>${esc(text)}</code><button type="button" class="linkbtn" data-copy="${esc(text)}">Copy</button></span>`;
+function agentFix(a) {
+  if (!a || agentReady(a)) return "";
+  const where = checks.docker ? "in a terminal, in the folder with compose.yaml" : checks.windows ? "in PowerShell" : "in a terminal";
+  const steps = [];
+  if (!a.found) steps.push(!a.getIt ? `Its command isn't there. Check <span class="mono">agentCommand.command</span> in <span class="mono">config.json</span>.`
+    : checks.docker ? `This container was built without it. Add it to <span class="mono">AGENT_CLIS</span> in <span class="mono">compose.yaml</span>, then run ${cmd("docker compose up -d --build")}`
+      : `Install it: run this ${where}. ${cmd(a.getIt)}`);
+  if (a.signIn) steps.push(`Sign in: run this ${where}, and follow what it says. ${cmd(a.signIn)}`);
+  return `<ol class="fix">${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+    <p class="row2"><button type="button" class="btn" data-s="checkAgents">Check again</button><span class="small muted">${a.needs ? `It needs ${esc(a.needs)}. ` : ""}${a.site ? `<a href="${esc(a.site)}" target="_blank" rel="noopener">More about it</a>` : ""}</span></p>
+    ${!a.found && !checks.docker && a.getIt ? `<p class="small muted">Installed, but still not found? Stop the desk, open a new terminal and start it again.</p>` : ""}`;
+}
+const agentState = (a) => (!a.found ? "not installed" : a.loggedIn ? `ready${a.who ? `, signed in as ${a.who}` : ""}` : a.loggedIn === null ? "found; the first sync tells whether it's signed in" : "not signed in");
+function agentStep() {
+  const now = pickedAgent();
+  return `<article class="card">
+    <header class="cardhead"><h2>1. Your coding agent</h2></header>
+    <p class="cardintro">It reads the feedback and sorts it into bugs, changes and new features, through its own program on ${checks?.docker ? "the desk's container" : "this computer"} and your own login.</p>
+    ${!checks ? `<p class="muted" role="status">Looking for Claude Code, Codex and Gemini CLI…</p>` : checks.error ? `<p class="formerr">${esc(checks.error)}</p>` : `
+    <div class="agents" role="radiogroup" aria-label="Agent">${checks.agents.map((a) => `<label class="check"><input type="radio" name="setupAgent" value="${esc(a.id)}" ${a === now ? "checked" : ""}>
+      <span><b>${esc(a.label)}</b> <span class="dot ${agentReady(a) ? "on" : a.found ? "warn" : ""}" aria-hidden="true"></span><span class="muted">${esc(agentState(a))}</span></span></label>`).join("")}</div>
+    ${agentFix(now)}`}
+  </article>`;
+}
+// On a desk in use: only when the agent a sync would use can't work.
+let fixedNow = false;
+function agentNotice() {
+  const a = checks?.agents.find((x) => x.chosen);
+  if (!a || S.triage.demo) return "";
+  if (agentReady(a)) return fixedNow ? `<article class="card"><p class="row2 access"><span><span class="dot on" aria-hidden="true"></span>${esc(a.label)} is ${esc(agentState(a))}.</span><button type="button" class="btn primary" data-s="syncNow">Sync now</button></p></article>` : "";
+  return `<article class="card"><header class="cardhead"><h2>${esc(a.label)} is ${a.found ? "not signed in" : "not installed"}</h2></header>
+    <p class="cardintro">Syncs can fetch feedback, but not sort it into tickets until this is done. Another agent can be picked under Triage.</p>${agentFix(a)}</article>`;
+}
+// Back from the terminal: look again by itself.
+window.addEventListener("focus", () => {
+  if (view !== "settings" || !checks || Date.now() - agentsAsked < 3000) return;
+  if (!agentReady(settingUp() ? pickedAgent() : checks.agents.find((a) => a.chosen))) checkAgain();
+});
+async function checkAgain() { await checkAgents(); if (agentReady(checks.agents.find((a) => a.chosen))) { fixedNow = true; drawAgents(); } }
+
+/* ---------- a new desk's first project ---------- */
+const startLabel = () => (agentReady(pickedAgent()) || !checks ? "Start" : "Save without syncing");
+const startHint = () => (agentReady(pickedAgent()) || !checks ? "Reads the feedback, sorts it and shows the tickets. Nothing is sent to the places it comes from." : "The agent isn't ready yet, so nothing can be sorted. You can save the project now and sync later.");
+function projectStep() {
+  const d = draft;
+  return `<article class="card">
+    <header class="cardhead"><h2>2. Your first project</h2></header>
+    <form id="projForm" class="pform" novalidate>
+      ${d.sources.length ? `<ul class="srclist">${d.sources.map(sourceRow).join("")}</ul>` : ""}
+      <label>${d.sources.length ? "Another place its feedback is" : "Where is its feedback?"}
+        <div class="row2"><input class="inp grow" id="srcUrl" type="url" autocomplete="off" placeholder="Paste a link: a forum topic, a repo, an app in a store">
+        <button type="button" class="btn" data-s="checkSrc" ${checking ? "disabled" : ""}>${checking ? "Checking…" : "Check"}</button></div>
+        <small>For example <span class="mono">github.com/you/my-app</span> (also GitLab, Codeberg, Forgejo and Gitea), <span class="mono">forum.example.com/t/my-app/123</span> (a Discourse forum's topic, category or tag) or an app's page on the App Store. Google Play, Discord and private repos need a token first (README).</small></label>
+      ${found ? foundCard(true) : ""}
+      <label>The project's name<input class="inp" name="name" autocomplete="off" placeholder="${d.sources.length || found ? "" : "Filled in from the link"}"></label>
+      <details class="more" ${d.more ? "open" : ""}><summary>More about the project (optional)</summary><div class="grid2">${projectFields(d)}</div></details>
+      <p class="formerr" id="formErr" role="alert" hidden></p>
+      <div class="row2"><button type="submit" class="btn primary" id="startBtn">${startLabel()}</button><span class="small muted" id="startHint">${startHint()}</span></div>
+    </form>
+  </article>`;
 }
 
 function projectList() {
@@ -100,16 +201,10 @@ function sourceRow(s, i) {
   </li>`;
 }
 
-function projectEditor() {
-  const d = draft, locked = !d.isNew && d.tickets > 0;
-  return `<article class="card">
-    ${S.projects.length ? `<button type="button" class="linkbtn back" data-s="cancelEdit">← All projects</button>` : ""}
-    <header class="cardhead"><h2>${d.isNew ? (S.projects.length ? "New project" : "Set up your first project") : `Edit ${esc(d.name)}`}</h2></header>
-    ${d.isNew && !S.projects.length ? `<p class="cardintro">Feedbackkeeper reads feedback from your project's forum threads and issue trackers, has a coding agent (Claude Code, Codex, Gemini CLI or your own) file it as bugs, changes and new features, and writes briefs for the coding agent you work with. Start with the project and where its feedback comes from.</p>` : ""}
-    <form id="projForm" class="pform" novalidate>
-      <div class="grid2">
-        <label>Name<input class="inp" name="name" required autocomplete="off" placeholder="My App"></label>
-        <label>Ticket prefix<input class="inp mono" name="prefix" maxlength="8" autocomplete="off" ${locked ? "readonly" : ""} placeholder="ma">
+// Everything about a project but its name and sources: all of it can stay empty.
+function projectFields(d) {
+  const locked = !d.isNew && d.tickets > 0;
+  return `        <label>Ticket prefix<input class="inp mono" name="prefix" maxlength="8" autocomplete="off" ${locked ? "readonly" : ""} placeholder="ma">
           <small>${locked ? `Fixed: ${d.tickets} tickets already start with it.` : "Ticket ids start with it: “ma” gives ma-001."}</small></label>
         <label class="wide">Repository<input class="inp" name="repoUrl" autocomplete="off" placeholder="https://github.com/you/my-app">
           <small>Named in briefs and in the triage prompt.</small></label>
@@ -121,7 +216,18 @@ function projectEditor() {
           <small>What the agent tags tickets with. Empty: the parts of the project they concern.</small></label>
         <label>Tags are called<input class="inp" name="tagLabel" autocomplete="off" placeholder="tags"></label>
         <label class="wide">Notes for the agent<textarea class="inp" name="notes" rows="3" maxlength="4000" placeholder='e.g. "Sync" means the cloud backup. Crashes on Android 9 are a known upstream bug.'></textarea>
-          <small>Anything else the triage agent should know when it files this project's feedback: what users call things, what's out of scope, how you like tickets split. Added to the end of the prompt.</small></label>
+          <small>Anything else the triage agent should know when it files this project's feedback: what users call things, what's out of scope, how you like tickets split. Added to the end of the prompt.</small></label>`;
+}
+
+function projectEditor() {
+  const d = draft;
+  return `<article class="card">
+    <button type="button" class="linkbtn back" data-s="cancelEdit">← All projects</button>
+    <header class="cardhead"><h2>${d.isNew ? "New project" : `Edit ${esc(d.name)}`}</h2></header>
+    <form id="projForm" class="pform" novalidate>
+      <div class="grid2">
+        <label>Name<input class="inp" name="name" required autocomplete="off" placeholder="My App"></label>
+        ${projectFields(d)}
         ${d.isNew ? "" : `<label class="check end"><input type="checkbox" name="enabled"> Sync this project and show its tickets</label>`}
       </div>
       <p class="idline muted small">${d.isNew ? `Id: <span class="mono" id="idPreview">${esc(d.id || "—")}</span> (from the name; it can't change later)` : `Id: <span class="mono">${esc(d.id)}</span>`}</p>
@@ -140,14 +246,15 @@ function projectEditor() {
       <p class="formerr" id="formErr" role="alert" hidden></p>
       <div class="row2 end">
         ${!d.isNew && !d.tickets ? `<button type="button" class="btn danger" data-s="deleteProject">Delete project</button><span class="grow"></span>` : ""}
-        ${S.projects.length ? `<button type="button" class="btn" data-s="cancelEdit">Cancel</button>` : ""}
+        <button type="button" class="btn" data-s="cancelEdit">Cancel</button>
         <button type="submit" class="btn primary">${d.isNew ? "Add project" : "Save"}</button>
       </div>
     </form>
   </article>`;
 }
 
-function foundCard() {
+// first: on the setup page, where Start adds it.
+function foundCard(first) {
   const f = found;
   return `<div class="found">
     <div><span class="srcbadge">${SRC_LABEL[f.kind]}</span> <a href="${esc(f.url)}" target="_blank" rel="noopener"><b>${esc(f.name)}</b></a> <span class="muted small">${esc(f.label)} · ${esc(f.info || "")}</span></div>
@@ -155,10 +262,12 @@ function foundCard() {
       ${REVIEWS.includes(f.kind) ? `<input type="hidden" id="foundDev" value="">` : `<label>Your username there<input class="inp" id="foundDev" autocomplete="off" value="${esc(f.developer || "")}" placeholder="optional"></label>`}
       <fieldset class="radios"><legend>Triage</legend>
         <label class="check"><input type="radio" name="foundFrom" value="all" checked> Everything already there</label>
+        <label class="check"><input type="radio" name="foundFrom" value="quarter"> The last 3 months</label>
         <label class="check"><input type="radio" name="foundFrom" value="today"> Only what's new from today</label>
       </fieldset>
     </div>
-    <div class="row2"><button type="button" class="btn primary" data-s="addSrc">Add source</button><button type="button" class="linkbtn" data-s="dropSrc">Cancel</button></div>
+    ${first ? `<p class="small muted">A long thread or hundreds of issues can take the agent some minutes, and count toward your plan's limits. Older messages are kept either way.</p>` : ""}
+    <div class="row2"><button type="button" class="btn ${first ? "" : "primary"}" data-s="addSrc">${first ? "Add another link" : "Add source"}</button><button type="button" class="linkbtn" data-s="dropSrc">${first ? "Remove" : "Cancel"}</button></div>
   </div>`;
 }
 
@@ -264,11 +373,27 @@ function tokenCard() {
   </article>`;
 }
 
-// Who can open the desk, and Log out when there's a password.
-function accessLine(a) {
-  if (a.needsLogin) return `<p class="small access"><span class="dot on"></span> Password on. Anyone who opens the desk logs in first. <button class="btn" type="button" data-s="logout">Log out</button></p>`;
-  if (a.openOnNetwork) return `<p class="small access"><span class="dot warn"></span> No password: anyone on the network who can reach this address can use the desk. Set one with <span class="mono">npm run password</span>.</p>`;
-  return `<p class="small access muted"><span class="dot"></span> No password needed: only this computer can open the desk. To use it from other devices, see the README, "Other devices".</p>`;
+// Who can open the desk: a password and the network, chosen here unless config.json or the environment says.
+function accessCard() {
+  if (S.triage.demo) return "";
+  const a = S.server.access, dot = (on, text) => `<p class="small access"><span class="dot ${on}" aria-hidden="true"></span> ${text}`;
+  const fields = (current) => `${current ? `<label class="wide">Current password<input class="inp" type="password" name="current" autocomplete="current-password" required></label>` : ""}
+    <label>${current ? "New password" : "Choose a password"}<input class="inp" type="password" name="password" autocomplete="new-password" minlength="${a.passwordMin}" required><small>At least ${a.passwordMin} characters.</small></label>
+    <label>The password again<input class="inp" type="password" name="again" autocomplete="new-password" required></label>`;
+  const form = (open, inner, button) => `<form class="grid2 accessForm" ${open ? `data-network="1"` : ""}>${inner}<p class="formerr wide" role="alert" hidden></p><div class="row2 wide"><button type="submit" class="btn primary">${button}</button></div></form>`;
+  const logout = a.needsLogin ? `<button class="btn" type="button" data-s="logout">Log out</button>` : "";
+  let body;
+  if (a.openOnNetwork) body = `${dot("warn", "No password: anyone on the network who can reach this address can use the desk. It was started that way (FEEDBACKKEEPER_NO_PASSWORD, or password.none in config.json).")}</p>`;
+  else if (a.localOnly) body = `${dot(a.needsLogin ? "on" : "", `Only this computer can open the desk${a.needsLogin ? ", with a password." : ", and nobody logs in."}`)}${logout}</p>
+    ${a.docker ? `<p class="small muted">To use it from your phone too: put <span class="mono">FEEDBACKKEEPER_ADDRESS=0.0.0.0</span> in a file called <span class="mono">.env</span> next to <span class="mono">compose.yaml</span>, run ${cmd("docker compose up -d")} and open <span class="mono">http://&lt;this computer's address&gt;:4321</span>.${a.needsLogin ? "" : ` The desk then asks for a setup code, which ${cmd("docker compose logs feedbackkeeper")} shows, and a password of your choice.`}</p>`
+      : a.hostFrom ? `<p class="small muted">${a.hostFrom === "HOST" ? "HOST in the environment" : `"host" in <span class="mono">config.json</span>`} keeps it that way. Remove it and restart the desk to open it to your phone from here.</p>`
+        : `<p class="cardintro">To use it from your phone or another computer on your network${a.needsLogin ? ", open it here." : ", choose a password. Everyone who opens the desk logs in with it, on this computer too."}</p>${form(true, a.needsLogin ? "" : fields(false), "Open to my network")}`}`;
+  else body = `${dot("on", "Password on: everyone who opens the desk logs in first.")}${logout}</p>
+    ${a.docker ? "" : `<p>On your phone, on the same Wi-Fi, open ${a.addresses.map((u) => `<span class="mono">${esc(u)}</span>`).join(" or ") || "this computer's address, with the desk's port"}.</p>
+    <p class="small muted">It doesn't open? This computer's firewall may be in the way: on Windows, allow Node.js on private networks. Keep the desk on your home network: it isn't made for the open internet.</p>`}
+    ${a.openedHere ? `<p><button type="button" class="btn" data-s="closeAccess">Only this computer</button></p>` : ""}`;
+  if (a.needsLogin) body += a.passwordFrom ? `<p class="small muted">The password is set in ${esc(a.passwordFrom)}. Change it there.</p>` : `<details class="more"><summary>Change the password</summary>${form(false, fields(true), "Change password")}</details>`;
+  return `<article class="card" id="accessCard"><header class="cardhead"><h2>Other devices</h2></header>${body}</article>`;
 }
 
 function deskCard() {
@@ -282,7 +407,6 @@ function deskCard() {
       ${row("Server settings", s.configFile)}
       ${row("Listening on", `${s.host}:${s.port}${s.access.localOnly ? " (this computer only)" : " (the network)"}`)}
     </dl>
-    ${accessLine(s.access)}
     <p class="muted small">Back up the data folder: it holds the tickets, your notes, the cached messages and the images.</p>
   </article>`;
 }
@@ -302,7 +426,77 @@ function fillDraft() {
 
 function showErr(msg) { const e = $("#formErr"); if (e) { e.textContent = msg; e.hidden = !msg; if (msg) e.scrollIntoView({ block: "nearest" }); } }
 
+/* ---------- adding a source ---------- */
+const NAMED_BY_REPO = ["github", "gitlab", "forgejo", "github-discussions"];
+// A project's name from what was found: "my-app" → "My app", a store's app name, a topic's title without its [tags].
+function nameFrom(f) {
+  const repo = NAMED_BY_REPO.includes(f.source.type) ? String(f.source.repo || f.source.project || "").split("/").pop() : "";
+  const n = repo ? repo.replace(/[-_]+/g, " ") : String(f.name || "").replace(/\[[^\]]*\]/g, " ").replace(/ category$/, "").replace(/^#/, "").replace(/\s+/g, " ").trim();
+  return (n.charAt(0).toUpperCase() + n.slice(1)).slice(0, 60);
+}
+function setName(name) {
+  draft.name = name;
+  if (!draft.isNew) return;
+  draft.id = slug(name) || "project";
+  const base = draft.id, taken = new Set(S.projects.map((p) => p.id));
+  for (let i = 2; taken.has(draft.id); i++) draft.id = `${base.slice(0, 36)}-${i}`;
+  if (!draft.prefixTouched) draft.prefix = initials(name);
+}
+// Looks a pasted link up, and shows what it is. False when it can't be read (the form says why).
+async function checkLink() {
+  const url = $("#srcUrl").value.trim();
+  if (!url) { showErr("Paste a link first."); return false; }
+  checking = true; found = null; showErr(""); renderSettings(); $("#srcUrl").value = url;
+  try {
+    found = { ...(await api("/api/sources/check", { method: "POST", body: JSON.stringify({ url }) })), pasted: url };
+    // Your username on the same kind of site is usually the same as on this project's other sources.
+    const same = [draft, ...S.projects].flatMap((p) => p.sources).find((s) => s.kind === found.kind && s.developer);
+    found.developer = same?.developer || "";
+    if (draft.isNew) {
+      if (!draft.name?.trim()) setName(nameFrom(found));
+      if (!draft.repoUrl) draft.repoUrl = found.repoUrl || "";
+      if (!draft.about) draft.about = (found.about || "").slice(0, 300);
+    }
+  } catch (err) { checking = false; renderSettings(); $("#srcUrl").value = url; showErr(err.message); return false; }
+  checking = false; renderSettings(); return true;
+}
+// The source that was found, into the draft.
+function addFound() {
+  const from = document.querySelector('input[name="foundFrom"]:checked')?.value;
+  const day = new Date(); if (from === "quarter") day.setMonth(day.getMonth() - 3);
+  draft.sources.push({ ...found.source, id: freeSourceId(found.kind, found.fingerprint, found.source.type), kind: found.kind, view: { name: found.name, url: found.url }, isNew: true,
+    developer: $("#foundDev").value.trim(), enabled: true, ...(from === "today" || from === "quarter" ? { since: day.toISOString().slice(0, 10) } : {}) });
+  found = null;
+}
+async function startSyncNow() { await api("/api/sync", { method: "POST", body: "{}" }); openPanel(); await poll(); }
+
+// The desk listens on another address after this: wait until it answers again, then show how things are.
+async function changeAccess(body) {
+  const r = await api("/api/access", { method: "POST", body: JSON.stringify(body) });
+  if (r.moves && body.network === false && remote()) { document.body.innerHTML = `<p class="blank" style="padding:24px">The desk is closed to other devices now. Open it on its own computer.</p>`; return; }
+  for (let i = 0; i < 20; i++) {
+    if (r.moves) await new Promise((ok) => setTimeout(ok, 400));
+    try { await loadSettings(); if (!r.moves || body.network === !S.server.access.localOnly) break; } catch {}
+  }
+  await load(); renderSettings();
+  if (r.moves && body.network === S.server.access.localOnly) toast("That didn't work. The desk's window says why.");
+  else toast(body.network === undefined ? "Password changed. Other devices log in again." : body.network ? "Other devices can open the desk now." : "Only this computer can open the desk now.");
+  $("#accessCard")?.scrollIntoView({ block: "nearest" });
+}
+
 /* ---------- events ---------- */
+document.addEventListener("change", (e) => {
+  if (e.target.name === "setupAgent") { setupAgent = e.target.value; drawAgents(); document.querySelector('[name="setupAgent"]:checked')?.focus(); }
+});
+// Pasting a link checks it at once.
+document.addEventListener("paste", (e) => {
+  if (e.target.id === "srcUrl" && !e.target.value.trim()) setTimeout(() => { if (/\S+\.\S+/.test($("#srcUrl")?.value || "") && !checking) checkLink(); }, 0);
+});
+document.addEventListener("toggle", (e) => { if (draft && e.target.matches?.("#projForm details.more")) draft.more = e.target.open; }, true);
+document.addEventListener("click", async (e) => {
+  const c = e.target.closest("[data-copy]"); if (!c) return;
+  await copy(c.dataset.copy, "Copied.");
+});
 document.addEventListener("change", (e) => {
   if (e.target.name === "agent" && e.target.closest("#triageForm")) { agentPick = e.target.value; renderSettings(); }
 });
@@ -331,11 +525,9 @@ document.addEventListener("input", (e) => {
   draft[t.name] = t.value;
   if (t.name === "prefix") draft.prefixTouched = true;
   if (draft.isNew && t.name === "name") {
-    draft.id = slug(t.value);
-    const taken = new Set(S.projects.map((p) => p.id));
-    for (let i = 2; taken.has(draft.id); i++) draft.id = `${slug(t.value).slice(0, 36)}-${i}`;
-    $("#idPreview").textContent = draft.id || "—";
-    if (!draft.prefixTouched) { draft.prefix = initials(t.value); $("#projForm").elements.prefix.value = draft.prefix; }
+    setName(t.value);
+    if ($("#idPreview")) $("#idPreview").textContent = draft.id || "—";
+    $("#projForm").elements.prefix.value = draft.prefix;
   }
 });
 document.addEventListener("keydown", (e) => {
@@ -345,7 +537,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", async (e) => {
   // Settings in the header, clicked on the settings page while a project is open: back to the list.
   if (e.target.closest("#viewSettings") && view === "settings" && draft && S.projects.length) {
-    e.preventDefault(); if (closeDraft()) { renderSettings(); window.scrollTo(0, 0); } return;
+    e.preventDefault(); if (closeDraft()) { renderSettings(); toTop(); } return;
   }
   if (!e.target.closest("#settingsView")) return;
   const edit = e.target.closest("[data-edit]");
@@ -363,24 +555,13 @@ document.addEventListener("click", async (e) => {
     switch (b.dataset.s) {
       case "newProject": newDraft(); renderSettings(); break;
       case "cancelEdit": if (closeDraft()) renderSettings(); break;
-      case "checkSrc": {
-        const url = $("#srcUrl").value.trim();
-        if (!url) { showErr("Paste a link first."); break; }
-        checking = true; found = null; showErr(""); renderSettings();
-        try {
-          found = { ...(await api("/api/sources/check", { method: "POST", body: JSON.stringify({ url }) })), pasted: url };
-          // Your username on the same kind of site is usually the same as on this project's other sources.
-          const same = [draft, ...S.projects].flatMap((p) => p.sources).find((s) => s.kind === found.kind && s.developer);
-          found.developer = same?.developer || "";
-        } catch (err) { checking = false; renderSettings(); $("#srcUrl").value = url; showErr(err.message); break; }
-        checking = false; renderSettings(); break;
-      }
-      case "addSrc": {
-        const from = document.querySelector('input[name="foundFrom"]:checked')?.value;
-        const s = { ...found.source, id: freeSourceId(found.kind, found.fingerprint, found.source.type), kind: found.kind, view: { name: found.name, url: found.url }, isNew: true,
-          developer: $("#foundDev").value.trim(), enabled: true, ...(from === "today" ? { since: new Date().toISOString().slice(0, 10) } : {}) };
-        draft.sources.push(s); found = null; renderSettings(); break;
-      }
+      case "checkSrc": await checkLink(); break;
+      case "addSrc": addFound(); renderSettings(); break;
+      case "checkAgents": b.disabled = true; await checkAgain(); break;
+      case "syncNow": fixedNow = false; location.hash = "#tickets"; await startSyncNow(); break;
+      case "closeAccess":
+        if (!confirm(remote() ? "Close the desk to other devices? This one can't open it any more after that." : "Close the desk to other devices?")) break;
+        await changeAccess({ network: false }); break;
       case "dropSrc": found = null; renderSettings(); break;
       case "deleteProject":
         if (!confirm(`Delete ${draft.name}? It has no tickets or messages yet.`)) break;
@@ -416,15 +597,34 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("submit", async (e) => {
   if (e.target.id === "projForm") {
     e.preventDefault();
+    if (checking) return;
+    // A link that was pasted but not checked or added yet is meant to be added.
+    const link = $("#srcUrl").value.trim();
+    if (link && link !== found?.pasted && !(await checkLink())) return;
     if (!draft.name?.trim()) { showErr("The project needs a name."); return; }
-    if (found) { showErr(`Add or cancel the source you checked (${found.name}) first.`); return; }
-    const body = { ...draft, sources: draft.sources.map(({ kind, view, isNew, ...s }) => (isNew ? { ...s, checked: view } : s)) };
+    if (found) addFound();
+    const first = settingUp(), agent = pickedAgent(), go = first && agentReady(agent) && draft.sources.length;
+    const { more, prefixTouched, ...rest } = draft;
+    const body = { ...rest, sources: draft.sources.map(({ kind, view, isNew, ...s }) => (isNew ? { ...s, checked: view } : s)) };
     try {
+      if (first && agent && !agent.chosen) await api("/api/settings/triage", { method: "PUT", body: JSON.stringify({ agent: agent.id }) });
       S = await api(`/api/projects/${encodeURIComponent(draft.id)}`, { method: "PUT", body: JSON.stringify(body) });
       const name = draft.name; draft = null;
-      await load(); renderSettings();
+      if (first) { checks = null; setupAgent = null; }
+      if (go) { location.hash = "#tickets"; await load(); await startSyncNow(); return; }
+      await load(); renderSettings(); toTop();
       toast(`Saved ${name}.`);
-    } catch (err) { showErr(err.message); }
+    } catch (err) { if (draft) renderSettings(); showErr(err.message); }
+  }
+  if (e.target.classList.contains("accessForm")) {
+    e.preventDefault();
+    const f = e.target.elements, err = e.target.querySelector(".formerr"), b = e.target.querySelector("[type=submit]");
+    const say = (m) => { err.textContent = m; err.hidden = !m; };
+    if (f.password && f.password.value !== f.again.value) { say("The two passwords differ."); return; }
+    say(""); b.disabled = true;
+    try { await changeAccess({ ...(e.target.dataset.network ? { network: true } : {}), ...(f.password ? { password: f.password.value } : {}), ...(f.current ? { current: f.current.value } : {}) }); }
+    catch (x) { say(x.message); }
+    b.disabled = false;
   }
   if (e.target.id === "triageForm") {
     e.preventDefault();

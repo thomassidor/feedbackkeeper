@@ -14,6 +14,8 @@ How they were taken, so new ones match:
 - `releases.png`: Releases, Tidewatch, cropped to 720 px high.
 - `settings.png`: Settings, cropped to 760 px high, so the data folder (a temporary
   path) isn't in it.
+- `setup.png`: not the demo but a new desk (empty `FEEDBACKKEEPER_DATA`) with `CLAUDE_CMD=test/fake-claude.js`, this
+  project's own repo pasted, 900 px wide; cropped below the Start button.
 - `phone.png`: Tickets (`/#tickets`), All projects.
 
 Nothing private belongs in them: no real feedback, names, paths or addresses.
@@ -25,4 +27,5 @@ Nothing private belongs in them: no real feedback, names, paths or addresses.
 | `overview.png` | The overview: a card per project | README, website |
 | `releases.png` | The Releases page | README, website |
 | `settings.png` | Settings: the projects and their sources | README, website |
+| `setup.png` | A new desk's setup page, a link checked | SETUP.md |
 | `phone.png` | The list on a phone | README, website |

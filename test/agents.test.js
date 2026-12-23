@@ -59,7 +59,7 @@ test("a signed-out Codex stops the sync with how to sign in", () => {
   const dir = dataWithMessages();
   const { code, out, messages } = sync(dir, { triage: { agent: "codex" }, codex: { command: fake } }, { FAKE_AGENT_SIGNED_OUT: "1" });
   assert.notEqual(code, 0);
-  assert.match(out, /OpenAI Codex CLI isn't signed in\. Run {2}codex login {2}in a terminal\./);
+  assert.match(out, /OpenAI Codex CLI isn't signed in\. Run {2}\S*fake-agent\S* login {2}in a terminal\./);
   assert.ok(Object.values(messages).every((m) => !m.triaged));
 });
 

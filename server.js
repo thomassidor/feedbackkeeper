@@ -3,15 +3,15 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { config, ROOT, DATA, IMAGES } from "./lib/config.js";
+import { config, hostFrom, ROOT, DATA, IMAGES, saveAccess } from "./lib/config.js";
 import { PROJECTS, projectById } from "./lib/settings.js";
 import { store } from "./lib/store.js";
 import { kindOf, SOURCE_TYPES } from "./lib/sources/index.js";
 import { localFile } from "./lib/images.js";
 import { mergeTickets, moveMessage } from "./lib/tickets.js";
 import { job, startFill, startSync, addPasted, pendingCount } from "./lib/sync.js";
-import { checkSource, deleteProject, handoffSettings, saveHandoff, saveProject, saveTriage, settingsView } from "./lib/admin.js";
-import { AGENTS, agentName, agentStatus, home } from "./lib/agents.js";
+import { agentChecks, checkSource, deleteProject, handoffSettings, saveHandoff, saveProject, saveTriage, settingsView } from "./lib/admin.js";
+import { AGENTS, agentName, agentStatus, home, signIn } from "./lib/agents.js";
 import { triageSettings } from "./lib/settings.js";
 import * as auth from "./lib/auth.js";
 import { demo } from "./lib/demo.js";
@@ -60,7 +60,7 @@ function withOriginals(it) {
   return out;
 }
 function jobSummary() {
-  return { running: job.running, auto: job.auto, startedAt: job.startedAt, finishedAt: job.finishedAt, error: job.error, result: job.result, log: job.log.slice(-200), autoSync: autoSyncStatus() };
+  return { running: job.running, auto: job.auto, startedAt: job.startedAt, finishedAt: job.finishedAt, error: job.error, result: job.result, problems: job.problems || [], log: job.log.slice(-200), autoSync: autoSyncStatus() };
 }
 
 // release: the version a ticket went into or is planned for. Triage fills it in when a developer post names it;
@@ -86,7 +86,7 @@ async function api(req, res, url) {
         sources: p.sources.map((s) => ({ id: s.id, type: s.type, kind: kindOf(s.type), enabled: s.enabled !== false,
           ...SOURCE_TYPES[s.type].describe(s, store.db.sources[p.id]?.[s.id]) })) })),
       config: { dataDir: DATA, imagesDir: IMAGES, model: triageSettings().model, agent: demo.on ? "The stand-in" : agentName(triageSettings()), demo: demo.on,
-        needsLogin: auth.needsLogin, handoff: handoffSettings(), autoSync: autoSyncStatus() },
+        needsLogin: auth.needsLogin(), handoff: handoffSettings(), autoSync: autoSyncStatus() },
     });
   }
 
@@ -204,7 +204,7 @@ async function api(req, res, url) {
       : (q) => `claude://code/new?q=${encodeURIComponent(q)}${folder}`;
     let url = link(markdown), inline = true;
     if (url.length > MAX_LINK) {
-      const brief = from && !auth.needsLogin ? `${from}/briefs/${encodeURIComponent(path.basename(file))}` : null;
+      const brief = from && !auth.needsLogin() ? `${from}/briefs/${encodeURIComponent(path.basename(file))}` : null;
       url = link(!from ? `Read the feedback brief in ${file} and work through it as it describes.`
         : brief ? `Fetch the feedback brief from ${brief} (with curl, say) and work through it as it describes.`
           : "The feedback brief is on the clipboard: paste it here and work through it as it describes.");
@@ -262,6 +262,10 @@ async function api(req, res, url) {
     if (m === "DELETE") { deleteProject(parts[2], { busy: job.running }); return send(res, 200, settingsView()); }
   }
   if (parts[1] === "sources" && parts[2] === "check" && m === "POST") return send(res, 200, await checkSource(await json(req)));
+  // Which agents are on this computer and signed in, with how to install or sign in to each (the setup page).
+  if (parts[1] === "agents" && m === "GET") return send(res, 200, await agentChecks());
+  // Who can open the desk (Settings → Other devices): a password, and the network or only this computer.
+  if (parts[1] === "access" && m === "POST") return changeAccess(req, res, await json(req));
   // Who triage would run as: the agent's own login check, with the desk's settings. ("claude" is the old path.)
   if ((parts[1] === "agent" || parts[1] === "claude") && parts[2] === "status" && m === "GET") {
     const s = triageSettings(), agent = AGENTS[s.agent];
@@ -269,7 +273,7 @@ async function api(req, res, url) {
     if (!agent.status) return send(res, 200, { ok: null, agent: agent.label, error: `${agent.label} has no way to say who it's signed in as. A sync will tell.`, configDir: dir });
     const a = await agentStatus(s);
     if (!a) return send(res, 200, { ok: false, agent: agent.label, error: `Couldn't ask ${agent.label} ("${s.command}"). Is it installed on this computer?`, configDir: dir });
-    return send(res, 200, { ok: !!a.loggedIn, agent: agent.label, who: a.who || null, signIn: a.loggedIn ? null : agent.signIn(s), configDir: dir });
+    return send(res, 200, { ok: !!a.loggedIn, agent: agent.label, who: a.who || null, signIn: a.loggedIn ? null : signIn(s), configDir: dir });
   }
 
   return send(res, 404, { error: "Unknown API route" });
@@ -283,10 +287,36 @@ function serveFile(res, file) {
 
 // What the login page needs before anyone has logged in.
 const OPEN_FILES = new Set(["/login", "/login.html", "/login.js", "/style.css", "/favicon.svg", "/mark-quiet.svg"]);
+// And what a new desk on the network shows until someone with the code from its log has chosen a password.
+const SETUP_FILES = new Set(["/setup", "/setup.js", "/style.css", "/favicon.svg", "/mark-quiet.svg"]);
+
+async function changeAccess(req, res, { network, password, current }) {
+  if (demo.on) return send(res, 400, { error: "The demo stays on this computer." });
+  let cookies = [];
+  if (network !== undefined && hostFrom) return send(res, 409, { error: `The address to listen on is set in ${hostFrom}. Change it there and restart the desk.` });
+  if (password || !(network === false || auth.needsLogin())) {
+    const r = await auth.setPassword(req, password, current);
+    if (r.status !== 200) return send(res, r.status, { error: r.error });
+    cookies = r.cookies;
+  }
+  const host = network === undefined ? config.host : network ? "0.0.0.0" : "127.0.0.1";
+  const moves = host !== config.host;
+  // Answer first, over the address the browser came by, then listen on the other one.
+  if (moves) res.on("finish", () => moveTo(host));
+  return send(res, 200, { ok: true, moves }, "application/json", { ...(cookies.length ? { "Set-Cookie": cookies } : {}), ...(moves ? { Connection: "close" } : {}) });
+}
 
 async function loginRoutes(req, res, url) {
+  if (url.pathname === "/api/claim" && req.method === "POST") {
+    const { code, password } = await json(req);
+    const r = await auth.claim(req, code, password);
+    if (r.status !== 200) return send(res, r.status, { error: r.error });
+    console.log("The desk has a password now.");
+    return send(res, 200, { ok: true }, "application/json", { "Set-Cookie": r.cookies });
+  }
+  if (auth.claiming()) return false;
   if (url.pathname === "/api/login" && req.method === "POST") {
-    if (!auth.needsLogin) return send(res, 200, { ok: true });
+    if (!auth.needsLogin()) return send(res, 200, { ok: true });
     const { password } = await json(req);
     const r = await auth.login(req, password);
     if (r.status !== 200) return send(res, r.status, { error: r.error });
@@ -308,6 +338,13 @@ const server = http.createServer(async (req, res) => {
     const refused = auth.checkRequest(req);
     if (refused) return send(res, 403, { error: refused });
     if ((await loginRoutes(req, res, url)) !== false) return;
+    if (auth.claiming()) {
+      if (url.pathname.startsWith("/fonts/") || (SETUP_FILES.has(url.pathname) && url.pathname !== "/setup")) return serveFile(res, path.join(PUBLIC, path.normalize(url.pathname)));
+      if (url.pathname === "/setup") return serveFile(res, path.join(PUBLIC, "setup.html"));
+      if (url.pathname.startsWith("/api/")) return send(res, 401, { error: "This desk isn't set up yet. Open it in a browser.", login: true });
+      return send(res, 303, "", "text/plain", { Location: "/setup" });
+    }
+    if (url.pathname === "/setup") return send(res, 303, "", "text/plain", { Location: "/" });
     if (!auth.loggedIn(req) && !OPEN_FILES.has(url.pathname) && !url.pathname.startsWith("/fonts/")) {
       if (url.pathname.startsWith("/api/")) return send(res, 401, { error: "Log in first.", login: true });
       return send(res, 303, "", "text/plain", { Location: "/login" + (url.pathname === "/" ? "" : `?next=${encodeURIComponent(url.pathname + url.search)}`) });
@@ -338,11 +375,47 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(config.port, config.host, () => {
-  startScheduler();
-  const where = config.host === "127.0.0.1" ? "localhost" : config.host === "0.0.0.0" ? "<this machine's address>" : config.host;
-  console.log(`Feedbackkeeper running at http://${where}:${config.port}`);
-  console.log(`Data folder: ${DATA}`);
-  if (auth.needsLogin) console.log("Password: on");
-  if (auth.openOnNetwork) console.log("No password: anyone who can reach this address can use the desk (FEEDBACKKEEPER_NO_PASSWORD).");
-});
+// What the port being taken, or not allowed, means and what to do about it, instead of a stack trace.
+function listenProblem(e) {
+  if (e.code === "EADDRINUSE") return `Port ${config.port} is in use: by this desk, already running in another window, or by another program. Close that one, or give this desk another port: "port": ${config.port + 1} in config.json, or PORT=${config.port + 1} in the environment.`;
+  if (e.code === "EACCES") return `This computer doesn't let the desk use port ${config.port}. Give it another one: "port": 4321 in config.json, or PORT=4321 in the environment.`;
+  if (e.code === "EADDRNOTAVAIL") return `This computer doesn't have the address ${config.host}. Set "host" in config.json (or HOST) to 127.0.0.1 for this computer only, or 0.0.0.0 for the network.`;
+  return `The desk couldn't start listening: ${e.message}`;
+}
+function listen(host) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(config.port, host, () => { server.off("error", reject); resolve(); });
+  });
+}
+// Settings opened the desk to the network, or closed it: listen on the other address, without a restart. When that
+// doesn't work, the desk goes on as it was.
+async function moveTo(host) {
+  const before = config.host;
+  const closed = new Promise((resolve) => server.close(resolve));
+  // What's still open after a moment is cut off; not later, when new ones have come in on the new address.
+  const cut = setTimeout(() => server.closeAllConnections(), 300);
+  await closed;
+  clearTimeout(cut);
+  try { await listen(host); config.host = host; saveAccess({ host }); }
+  catch (e) {
+    console.error(`${listenProblem(e)} The desk stays on ${before}.`);
+    await listen(before).catch((err) => { console.error(listenProblem(err)); process.exit(1); });
+    return;
+  }
+  sayWhere();
+}
+function sayWhere() {
+  const { addresses, docker, localOnly } = auth.describe();
+  console.log(`Feedbackkeeper running at http://${localOnly || config.host === "0.0.0.0" ? "localhost" : config.host}:${config.port}`);
+  if (!localOnly) console.log(docker ? `From other devices: http://<this computer's address>:${config.port}` : `From other devices: ${addresses.join(" or ") || `http://<this computer's address>:${config.port}`}`);
+}
+
+try { await listen(config.host); }
+catch (e) { console.error(listenProblem(e)); process.exit(1); }
+startScheduler();
+sayWhere();
+if (auth.needsLogin()) console.log("Password: on");
+if (auth.openOnNetwork()) console.log("No password: anyone who can reach this address can use the desk (FEEDBACKKEEPER_NO_PASSWORD).");
+if (auth.claiming()) console.log(`\nThis desk has no password yet, so it shows only its setup page. Open it in a browser and give this code:\n\n    Setup code: ${auth.setupCode()}\n`);
+console.log(`Data folder: ${DATA}`);

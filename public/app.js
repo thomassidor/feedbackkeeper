@@ -204,6 +204,15 @@ function renderFilters() {
   const set = [tagFilter, sourceFilter, releaseFilter].filter((f) => f !== "all").length + (showClosed ? 1 : 0);
   $("#filtN").textContent = set; $("#filtN").hidden = !set;
 }
+// A desk without any tickets: what the sync is doing, or why it brought none.
+function emptyReason() {
+  if (job.running) return "Reading your feedback and sorting it. The tickets appear here when it's done; a long thread takes some minutes.";
+  if (job.error) return `The sync stopped, and what it read is kept. ${esc(job.error)} Then press Sync again. <a href="#settings">Settings</a>`;
+  if (job.result?.reports?.length) return `The sync worked, but there was nothing to make a ticket of. ${esc(job.result.reports.join(" "))}`;
+  if (job.problems?.length) return `This couldn't be read: ${esc(job.problems.join("; "))} <a href="#settings">Settings</a>`;
+  if (job.result && !pending) return "The sync worked, and found no feedback there yet. It can look again by itself: see Automatic sync in <a href=\"#settings\">Settings</a>.";
+  return "";
+}
 function renderList() {
   renderFilters();
   const v = visible(), list = $("#list");
@@ -212,6 +221,7 @@ function renderList() {
     $("#detail").innerHTML = "";
     return;
   }
+  if (!scoped().length && !items.size && emptyReason()) { list.innerHTML = `<li class="empty">${emptyReason()}</li>`; return; }
   if (!scoped().length) { list.innerHTML = `<li class="empty">No ${curProject() ? esc(curProject().name) + " " : ""}tickets yet. Press Sync to fetch new feedback.</li>`; return; }
   if (!v.length) { list.innerHTML = `<li class="empty">Nothing matches these filters.</li>`; return; }
   list.innerHTML = v.map((it) => `
@@ -271,6 +281,7 @@ function renderHeader() {
   const last = auto.lastAt || job?.finishedAt;
   $("#demoTag").hidden = !cfg?.demo;
   $("#sub").textContent = [`${open} open of ${all.length}`, job.running ? "syncing…" : last ? `synced ${ago(last)}` : "not synced yet"].join(" · ");
+  if (!projects.length) $("#sub").textContent = "no projects yet";
   $("#sub").title = last ? `Last sync ${new Date(last).toLocaleString()}` : "";
   const shown = project ? [project] : projects;
   $("#statusPop").innerHTML = shown.map((p) => `
@@ -288,6 +299,8 @@ function renderHeader() {
   $("#syncBtn").title = `Fetch new feedback from every source, then triage it with ${triager()}${nextAt ? `. Next automatic sync: ${new Date(nextAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`;
   $("#queueBar").hidden = !q || handOff();
   const b = $("#syncBtn");
+  // A new desk has nothing to sync, and nowhere to file feedback yet.
+  b.hidden = $("#pasteBtn").hidden = !projects.length;
   b.disabled = !!job.running; b.classList.toggle("busy", !!job.running);
   b.textContent = job.running ? "Syncing…" : pending ? `Sync (${pending} waiting)` : "Sync";
   $("#pasteBtn").disabled = !!job.running;
@@ -815,6 +828,7 @@ async function poll() {
   try {
     for (;;) {
       job = await api("/api/sync"); renderJob(); renderHeader();
+      if (!items.size && view === "tickets") renderList();
       if (!job.running) break;
       await new Promise((r) => setTimeout(r, 1200));
     }
@@ -850,4 +864,7 @@ setInterval(async () => {
     else { job = j; renderHeader(); }
   } catch {}
 }, 60_000);
-load().catch((e) => { $("#list").innerHTML = `<li class="empty">Couldn't reach the local server: ${esc(e.message)}</li>`; });
+// Not before settings.js is there too: a new desk opens on its page.
+document.addEventListener("DOMContentLoaded", () => load().catch((e) => {
+  $("#list").innerHTML = `<li class="empty">Couldn't reach the local server: ${esc(e.message)}</li>`;
+}));

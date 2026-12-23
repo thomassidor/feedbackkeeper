@@ -310,6 +310,8 @@ dialog form{display:flex;flex-direction:column;gap:10px}
 .cardhead{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:6px}
 .cardhead h2{font-family:var(--font-display);font-size:18px;margin:0;letter-spacing:-.01em}
 .linkbtn.back{margin-bottom:6px}
+.card a:not(.btn){color:var(--accent)}
+.found p{margin:0}
 .cardintro{margin:0 0 10px;max-width:70ch}
 .small{font-size:12.5px}
 .ok{color:var(--ok)} .bad{color:var(--bug)}
@@ -364,6 +366,17 @@ fieldset.hooks legend,fieldset.checks legend{font-size:12.5px;font-weight:600;co
 .empty.welcome b{color:var(--fg)}
 @media (max-width:860px){ .grid2{grid-template-columns:minmax(0,1fr)} .card{padding:12px 12px 14px} }
 
+/* A new desk's setup page: which agent, with what to type when it isn't ready, then the first project. */
+.agents{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.agents .check{display:flex;align-items:flex-start;gap:8px;font-size:13.5px}
+.agents .dot{margin:0 4px 0 6px}
+.fix{margin:0 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.cmd{display:flex;align-items:center;gap:10px;background:var(--sunk);border-radius:6px;padding:7px 10px;margin-top:4px}
+.cmd code{font-family:var(--font-mono);font-size:12.5px;overflow-x:auto;white-space:nowrap;flex:1;min-width:0}
+.more summary,#otherSettings > summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:500}
+.more[open] summary{margin-bottom:10px}
+#otherSettings[open] > summary{margin-bottom:12px}
+
 /* The login page: the mark and name on plum, one card. */
 body.loginpage{background:var(--brand);color:var(--on-brand);display:grid;place-items:center;min-height:100%;padding:24px 16px}
 .login{width:min(100%,340px);display:grid;justify-items:center;gap:14px;text-align:center}
@@ -371,6 +384,8 @@ body.loginpage{background:var(--brand);color:var(--on-brand);display:grid;place-
 .login .card{width:100%;display:grid;gap:10px;text-align:left;color:var(--fg);padding:20px}
 .login label{font-weight:500;font-size:13px}
 .login .btn{justify-content:center;padding:9px 12px}
+.login .lead{margin:0 0 4px}
+.login .card .small{margin:-4px 0 4px;overflow-wrap:anywhere}
 .login .hint{font-size:12.5px;color:var(--brand-sub);margin:4px 0 0}
 .login code{font-family:var(--font-mono);font-size:12px}
 .demotag{display:inline-block;background:var(--coral);color:var(--night);font-weight:600;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:0 5px;margin-right:4px;vertical-align:1px}
