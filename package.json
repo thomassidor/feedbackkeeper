@@ -1,6 +1,6 @@
 {
   "name": "feedbackkeeper",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Local triage desk for feedback on your projects: reads forum topics, GitHub and GitLab issues, files them into tickets with the Claude CLI, and builds briefs for Claude Code.",
   "type": "module",
   "private": true,
@@ -20,5 +20,5 @@
     "deploy:website": "node website/deploy.js",
     "test": "node --test test/sync.test.js test/sources.test.js test/more-sources.test.js test/agents.test.js test/autosync.test.js test/design.test.js test/auth.test.js test/demo.test.js test/site.test.js test/releases.test.js test/tickets.test.js test/installed.test.js test/start.test.js"
   },
-  "dependencies": { "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.10.0.tar.gz" }
+  "dependencies": { "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.11.0.tar.gz" }
 }
