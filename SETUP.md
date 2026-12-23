@@ -117,12 +117,45 @@ The desk is made for a home network, not for the open internet. To reach it from
 
 Then start it as usual. It installs what the new version needs.
 
+## Keep your data outside the code
+
+By default `data` and `config.json` are inside the Feedbackkeeper folder. They can also be next to it, so an update can replace the whole code folder, and a backup has only what's yours:
+
+```
+my-desk/
+  feedbackkeeper/   the code
+  data/             your data
+  config.json       your settings, if you have any
+```
+
+Stop the desk, move the two there, and tell the desk where they are with `FEEDBACKKEEPER_DATA` and `FEEDBACKKEEPER_CONFIG`:
+
+- **Mac and Linux:** in the `feedbackkeeper` folder, type
+
+  ```sh
+  FEEDBACKKEEPER_DATA=../data FEEDBACKKEEPER_CONFIG=../config.json npm start
+  ```
+- **Windows:** make a file `desk.bat` in `my-desk`, and start the desk with that instead of `start.bat`:
+
+  ```bat
+  set FEEDBACKKEEPER_DATA=..\data
+  set FEEDBACKKEEPER_CONFIG=..\config.json
+  call "%~dp0feedbackkeeper\start.bat"
+  ```
+- **As a Linux service:** set `WorkingDirectory` to the `feedbackkeeper` folder and add two lines under `[Service]`: `Environment=FEEDBACKKEEPER_DATA=../data` and `Environment=FEEDBACKKEEPER_CONFIG=../config.json`.
+
+**You should see** your tickets. The setup page instead means the desk didn't find `data`: stop it and check the path. `npm run sync` and `npm run password` need the same two settings, or they use a `data` folder inside the code.
+
+With Docker the data is already apart from the code, in a volume.
+
 ## Back up and restore
 
 Everything of yours is in the `data` folder: projects, tickets, notes, messages, images and the password (as a hash). If you made a `config.json`, it has your tokens.
 
 - **Back up:** stop the desk and copy `data`, and `config.json` if there is one, somewhere safe. Keep the copy private.
 - **Restore, or move to another computer:** do steps 1 to 4 there, put the copied `data` folder (and `config.json`) in the Feedbackkeeper folder in place of what's there, and start the desk. **You should see** your tickets instead of the setup page.
+
+Use one copy of the desk at a time. Two copies, on two computers say, don't sync with each other: each files new feedback into its own tickets, and your notes stay in the one you wrote them in. To use the desk from several devices, [open it to your network](#your-phone-and-other-devices).
 
 ## Docker and home servers
 

@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **[SETUP.md](SETUP.md#keep-your-data-outside-the-code) says how to keep `data` and `config.json` outside the code
+  folder,** so an update can replace all of it, and why to use one copy of the desk at a time.
+- `npm run sync:sandbox` copies the data from where the desk keeps it, also when that isn't `data/` in its folder.
+- For contributors: `npm run deploy:website` has `--help`, and stops at an argument it doesn't know instead of putting
+  the site live. `npm test` runs every `test/*.test.js`, so a new file needs no line in `package.json`.
+
 ## [0.9.0] - 2026-12-23
 
 - **A login ends a year after it began,** also when it's used every day. Until now it was renewed for as long as it
