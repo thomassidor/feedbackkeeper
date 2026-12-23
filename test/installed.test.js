@@ -1,5 +1,5 @@
-// The check before npm start, sync, demo and password (scripts/installed.js), and start.bat's use of it: an update without
-// npm install doesn't go unnoticed. Run with `npm test`.
+// The check before npm start, sync, demo and password (scripts/installed.js), and start.bat's use of it: the Node.js
+// version, and keeperkit installed the first time and after an update. Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -24,32 +24,49 @@ function desk(t, { needed, installed }) {
   return { dir, write };
 }
 
-function check(t, versions) {
-  const r = spawnSync(process.execPath, [path.join(desk(t, versions).dir, "scripts/installed.js")], { encoding: "utf8" });
-  return { code: r.status, says: r.stderr };
+// npm, as npm run names it to its scripts: writes down how it was called, and installs that version (or fails).
+function check(t, { npm, ...versions }) {
+  const { dir, write } = desk(t, versions);
+  write("npm.mjs", npm ? `import fs from "node:fs"; fs.writeFileSync("called.txt", process.argv.slice(2).join(" "));
+fs.mkdirSync("node_modules/keeperkit", { recursive: true }); fs.writeFileSync("node_modules/keeperkit/package.json", '{"version":"${npm}"}'); console.log("npm says hello");` : "process.exit(1)");
+  const r = spawnSync(process.execPath, [path.join(dir, "scripts/installed.js")], { encoding: "utf8", env: { ...process.env, npm_execpath: path.join(dir, "npm.mjs") } });
+  const called = fs.existsSync(path.join(dir, "called.txt")) ? fs.readFileSync(path.join(dir, "called.txt"), "utf8") : null;
+  return { code: r.status, says: r.stderr, out: r.stdout, called };
 }
 
-test("keeperkit at the version the code needs: nothing to say", (t) => {
-  assert.deepEqual(check(t, { needed: "1.2.3", installed: "1.2.3" }), { code: 0, says: "" });
+test("keeperkit at the version the code needs: nothing to do or say", (t) => {
+  assert.deepEqual(check(t, { needed: "1.2.3", installed: "1.2.3", npm: "1.2.3" }), { code: 0, says: "", out: "", called: null });
 });
 
-test("keeperkit older or newer than the code needs: says which, and to run npm install", (t) => {
-  for (const installed of ["1.2.2", "1.10.0"]) {
-    const { code, says } = check(t, { needed: "1.2.3", installed });
-    assert.equal(code, 1);
-    assert.ok(says.includes(`needs keeperkit 1.2.3, and ${installed} is installed`), says);
-    assert.match(says, /npm install/);
+test("keeperkit missing, older or newer than the code needs: installed, and nothing of it on stdout", (t) => {
+  for (const installed of [undefined, "1.2.2", "1.10.0"]) {
+    const r = check(t, { needed: "1.2.3", installed, npm: "1.2.3" });
+    assert.equal(r.code, 0, r.says);
+    assert.match(r.called, /^install /);
+    assert.match(r.says, installed ? /Updating keeperkit from .* to 1\.2\.3/ : /Installing keeperkit/);
+    assert.equal(r.out, "");
   }
 });
 
-test("keeperkit not installed: says to run npm install", (t) => {
-  const { code, says } = check(t, { needed: "1.2.3" });
-  assert.equal(code, 1);
-  assert.match(says, /isn't installed yet.*npm install/);
+test("npm install that fails, or brings another version: stops and says what to do", (t) => {
+  let r = check(t, { needed: "1.2.3" });
+  assert.equal(r.code, 1);
+  assert.match(r.says, /npm install failed\. Check your internet connection/);
+  r = check(t, { needed: "1.2.3", npm: "1.2.2" });
+  assert.equal(r.code, 1);
+  assert.match(r.says, /Delete the node_modules folder/);
+});
+
+test("a Node.js that's too old is told so, before anything is installed", (t) => {
+  const { dir, write } = desk(t, { needed: "1.2.3" });
+  write("package.json", JSON.stringify({ type: "module", engines: { node: ">=99.1" } }));
+  const r = spawnSync(process.execPath, [path.join(dir, "scripts/installed.js")], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /needs Node\.js 99\.1 or newer, and this is \d+\..*nodejs\.org/);
 });
 
 test("without a package-lock.json any keeperkit will do", (t) => {
-  assert.deepEqual(check(t, { installed: "1.2.3" }), { code: 0, says: "" });
+  assert.equal(check(t, { installed: "1.2.3" }).code, 0);
 });
 
 test("the real package-lock.json names keeperkit's version, and npm start, sync, demo and password check it", () => {
@@ -67,7 +84,7 @@ test("start.bat runs npm install when keeperkit is missing or another version", 
     write("npm.cmd", "@echo off\r\necho %* > npm-called.txt\r\nexit /b 1\r\n");
     const r = spawnSync("cmd.exe", ["/d", "/c", path.join(dir, "start.bat")], { cwd: dir, encoding: "utf8", input: "\r\n", timeout: 30000 });
     assert.match(fs.readFileSync(path.join(dir, "npm-called.txt"), "utf8"), /^install /, r.stdout + r.stderr);
-    assert.match(r.stdout, /npm install failed/);
+    assert.match(r.stderr, /npm install failed/);
     assert.equal(r.status, 1);
   }
 });

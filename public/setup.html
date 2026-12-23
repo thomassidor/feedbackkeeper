@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up · Feedbackkeeper</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#3D1A3F">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="loginpage">
+  <main class="login">
+    <svg class="mark" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M13 7h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H21l-8 7.5V33a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z" fill="#1C0E1F" stroke="#FF7A5C" stroke-width="2.4" stroke-linejoin="round"/><g fill="none" stroke-width="3.6" stroke-linecap="round"><path d="M13.5 14.5h21" stroke="#FF6F83"/><path d="M13.5 20h14" stroke="#F0B048"/><path d="M13.5 25.5h18" stroke="#4FCDB6"/></g></svg>
+    <h1>Feedbackkeeper</h1>
+    <form id="setupForm" class="card">
+      <p class="lead">This desk is new. Choose its password to start.</p>
+      <label for="code">Setup code</label>
+      <input class="inp mono" id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" required autofocus>
+      <p class="small muted">It's in the desk's log: the window it was started in, or <code>docker compose logs feedbackkeeper</code>.</p>
+      <label for="pw">New password</label>
+      <input class="inp" id="pw" name="password" type="password" autocomplete="new-password" minlength="10" required>
+      <label for="pw2">The password again</label>
+      <input class="inp" id="pw2" name="again" type="password" autocomplete="new-password" required>
+      <p class="formerr" id="setupErr" role="alert" hidden></p>
+      <button class="btn primary" type="submit">Start using the desk</button>
+    </form>
+    <p class="hint">Use at least 10 characters. You log in with it on every device.</p>
+  </main>
+  <script src="/setup.js"></script>
+</body>
+</html>

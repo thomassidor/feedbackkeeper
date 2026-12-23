@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // npm run password
-// Asks for a password (not shown) and prints the hash to put in config.json or FEEDBACKKEEPER_PASSWORD_HASH.
+// Asks for a password (not shown) and saves its hash in data/access.json, where one chosen in the browser is too: this
+// is also the way back in when it's forgotten. When config.json or the environment sets the password, those win, so
+// the new hash is printed to put there instead.
 // The password is never an argument, so it stays out of shell history. Without a terminal it reads one line
 // from stdin: `echo "$PW" | npm run --silent password`.
 import readline from "node:readline";
-import { hashPassword } from "../lib/auth.js";
+import { describe, hashPassword, passwordProblem } from "../lib/auth.js";
+import { ACCESS_FILE, saveAccess } from "../lib/config.js";
 
 if (process.argv.length > 2) {
   console.error("Type the password at the prompt: arguments end up in shell history.");
@@ -28,8 +31,9 @@ function ask(question) {
 }
 
 const password = await ask("Password for the desk (not shown): ");
-if (password.length < 10) {
-  console.error("Use at least 10 characters.");
+const bad = passwordProblem(password);
+if (bad) {
+  console.error(bad);
   process.exit(2);
 }
 if (process.stdin.isTTY && (await ask("Once more: ")) !== password) {
@@ -37,6 +41,13 @@ if (process.stdin.isTTY && (await ask("Once more: ")) !== password) {
   process.exit(2);
 }
 const hash = await hashPassword(password);
+const { passwordFrom, hostFrom, localOnly } = describe();
+if (!passwordFrom) {
+  saveAccess({ hash });
+  console.log(`\nSaved in ${ACCESS_FILE}. Restart the desk, then log in with the new password.`);
+  if (localOnly && !hostFrom) console.log("To open the desk from other devices too, use Settings > Other devices.");
+  console.log("\nTo keep it somewhere else instead, that wins over the saved one:");
+} else console.log(`\nThe password is set in ${passwordFrom}. Replace it there:`);
 console.log(`\nIn config.json:\n  "password": { "hash": "${hash}" }`);
-console.log(`\nOr in the environment (an .env file, docker-compose.yml):\n  FEEDBACKKEEPER_PASSWORD_HASH=${hash}`);
-console.log("\nThen restart the desk.");
+console.log(`\nOr in the environment (an .env file, for Docker):\n  FEEDBACKKEEPER_PASSWORD_HASH=${hash}`);
+if (passwordFrom) console.log("\nThen restart the desk.");

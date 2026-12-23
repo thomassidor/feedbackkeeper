@@ -137,7 +137,7 @@ test("without configDir the CLI's own login and environment are used as before",
 test("a signed-out account stops the sync with sign-in instructions and triages nothing", () => {
   const dir = dataWithMessages();
   const { out, messages } = sync(dir, { FAKE_CLAUDE_SIGNED_OUT: "1" }, { cfg: { claude: { configDir: path.join(dir, "p") } }, ok: false });
-  assert.match(out, /isn't signed in for .*[\\/]p\. In PowerShell run {2}\$env:CLAUDE_CONFIG_DIR=/);
+  assert.match(out, /isn't signed in for .*[\\/]p\. Run {2}.*CLAUDE_CONFIG_DIR=.* auth login {2}in /);
   assert.ok(Object.values(messages).every((m) => !m.triaged));
 });
 

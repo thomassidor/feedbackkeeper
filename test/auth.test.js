@@ -62,33 +62,151 @@ test("password hashes check the password and nothing else", async () => {
   assert.equal(await checkPassword("correct horse batterY", OLD_HASH), false);
 });
 
-test("npm run password makes a hash with today's settings", async () => {
-  const child = spawn(process.execPath, ["scripts/password.js"], { cwd: ROOT });
-  let out = "";
-  child.stdout.on("data", (d) => (out += d));
-  child.stdin.end(PASSWORD + "\n");
-  assert.equal(await new Promise((resolve) => child.on("close", resolve)), 0);
-  const hash = /FEEDBACKKEEPER_PASSWORD_HASH=(\S+)/.exec(out)[1];
-  assert.match(hash, /^scrypt:32768:8:3:/);
-  assert.equal(await checkPassword(PASSWORD, hash), true);
+test("npm run password makes a hash with today's settings, and saves it unless config.json or the environment has one", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-auth-")), cfg = path.join(dir, "c.json"), saved = path.join(dir, "data", "access.json");
+  const run = async (extra = {}) => {
+    const child = spawn(process.execPath, ["scripts/password.js"], { cwd: ROOT, env: { ...process.env, FEEDBACKKEEPER_DATA: path.join(dir, "data"), FEEDBACKKEEPER_CONFIG: cfg, FEEDBACKKEEPER_PASSWORD_HASH: "", ...extra } });
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stdin.end(PASSWORD + "\n");
+    assert.equal(await new Promise((resolve) => child.on("close", resolve)), 0);
+    return { out, hash: /FEEDBACKKEEPER_PASSWORD_HASH=(\S+)/.exec(out)[1] };
+  };
+  let r = await run({ FEEDBACKKEEPER_PASSWORD_HASH: HASH });
+  assert.match(r.out, /The password is set in FEEDBACKKEEPER_PASSWORD_HASH/);
+  assert.equal(fs.existsSync(saved), false);
+
+  r = await run();
+  assert.match(r.hash, /^scrypt:32768:8:3:/);
+  assert.equal(await checkPassword(PASSWORD, r.hash), true);
+  assert.match(r.out, /Saved in .*access\.json\. Restart the desk/);
+  assert.equal(JSON.parse(fs.readFileSync(saved, "utf8")).hash, r.hash);
+  if (process.platform !== "win32") assert.equal(fs.statSync(saved).mode & 0o077, 0, "only the desk's user can read it");
 });
 
-test("on the network without a password the desk doesn't start, unless told to", async () => {
-  const a = await start({ HOST: "0.0.0.0" });
-  const r = await a.ready;
-  assert.equal(r.ok, false);
-  assert.match(a.log(), /needs a password: run `npm run password`/);
-
+test("on the network without a password: refused with a bad hash, open only when told to", async () => {
   const b = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_PASSWORD_HASH: "scrypt:nonsense" });
-  assert.equal((await b.ready).ok, false);
-  assert.match(b.log(), /isn't one this desk made/);
+  try {
+    assert.equal((await b.ready).ok, false);
+    assert.match(b.log(), /isn't one this desk made/);
+  } finally { b.stop(); }
 
   const c = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_NO_PASSWORD: "1" });
   try {
     assert.equal((await c.ready).ok, true, c.log());
     assert.match(c.log(), /No password: anyone who can reach this address/);
     assert.equal((await c.call("GET", "/api/settings")).json.server.access.openOnNetwork, true);
+    // Someone else on the network can't lock the owner out with a password of theirs.
+    assert.equal((await c.call("POST", "/api/access", { body: { password: PASSWORD } })).status, 409);
+    assert.equal(fs.existsSync(path.join(c.dir, "access.json")), false);
   } finally { c.stop(); }
+});
+
+test("a new desk on the network shows only its setup page, until someone with the code from its log chooses a password", async () => {
+  let s = await start({ HOST: "0.0.0.0" }), cookie;
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    const code = /Setup code: ([2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4})\n/.exec(s.log())?.[1];
+    assert.ok(code, s.log());
+
+    // Nothing of the desk answers: not the API, not its files, not a login.
+    for (const [m, p] of [["GET", "/api/state"], ["GET", "/api/settings"], ["GET", "/api/agents"], ["POST", "/api/sync"], ["PUT", "/api/projects/x"], ["POST", "/api/access"]]) {
+      assert.equal((await s.call(m, p, m === "GET" ? {} : { body: { password: PASSWORD, network: true } })).status, 401, p);
+    }
+    for (const p of ["/", "/login", "/app.js", "/img/x.png", "/briefs/x.md"]) assert.equal((await s.call("GET", p)).headers.get("location"), "/setup", p);
+    for (const p of ["/setup", "/setup.js", "/style.css", "/fonts/instrument-sans-400.woff2"]) assert.equal((await s.call("GET", p)).status, 200, p);
+    assert.equal((await s.call("POST", "/api/login", { body: { password: "x" } })).status, 401);
+    // By any name (a Tailscale one, say), but not from another website, and the code is never told.
+    assert.equal((await s.call("GET", "/setup", { headers: { Host: "desk.example.com" } })).status, 200);
+    assert.equal((await s.call("POST", "/api/claim", { body: { code, password: PASSWORD }, headers: { Origin: "https://evil.example" } })).status, 403);
+    assert.ok(!(await s.call("GET", "/setup")).text.includes(code));
+
+    let r = await s.call("POST", "/api/claim", { body: { code: "AAAA-AAAA", password: PASSWORD } });
+    assert.equal(r.status, 401);
+    assert.equal(r.cookies.length, 0);
+    assert.equal((await s.call("POST", "/api/claim", { body: { code, password: PASSWORD } })).status, 429, "a wrong code makes the next try wait");
+    await new Promise((ok) => setTimeout(ok, 1100));
+    r = await s.call("POST", "/api/claim", { body: { code, password: "short" } });
+    assert.equal(r.status, 400);
+    assert.match(r.json.error, /at least 10 characters/);
+
+    // Two at the same moment: one of them has the desk. Typed in lower case and without the dash is fine.
+    const both = await Promise.all([PASSWORD, "another long password"].map((password) => s.call("POST", "/api/claim", { body: { code: code.toLowerCase().replace("-", " "), password } })));
+    assert.deepEqual(both.map((x) => x.status).sort(), [200, 409]);
+    const won = both.find((x) => x.status === 200);
+    cookie = won.cookies[0].split(";")[0];
+    assert.equal((await s.call("GET", "/api/state", { cookie })).status, 200, "logged in at once");
+    assert.equal((await s.call("GET", "/api/state")).status, 401);
+    assert.equal((await s.call("POST", "/api/claim", { body: { code, password: PASSWORD } })).status, 409, "the code is spent");
+    assert.equal((await s.call("GET", "/setup")).headers.get("location"), "/");
+  } finally { await s.stop(); }
+  if (process.platform !== "win32") assert.equal(fs.statSync(path.join(s.dir, "access.json")).mode & 0o077, 0, "only the desk's user can read the hash");
+
+  s = await start({ HOST: "0.0.0.0" }, s.dir);
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    assert.doesNotMatch(s.log(), /Setup code/);
+    assert.equal((await s.call("GET", "/api/state", { cookie })).status, 200, "the password and the login last through a restart");
+  } finally { await s.stop(); }
+});
+
+test("in Docker, a port published on this computer only needs no password; on the network it does", async () => {
+  const cases = [["127.0.0.1", 200], ["0.0.0.0", 401], ["", 401]];
+  await Promise.all(cases.map(async ([address, status]) => {
+    const s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_DOCKER: "1", FEEDBACKKEEPER_ADDRESS: address });
+    try {
+      assert.equal((await s.ready).ok, true, s.log());
+      assert.equal((await s.call("GET", "/api/state")).status, status, address);
+    } finally { await s.stop(); }
+  }));
+  // Only the image may say so: elsewhere the address means nothing.
+  const s = await start({ HOST: "0.0.0.0", FEEDBACKKEEPER_ADDRESS: "127.0.0.1" });
+  try { await s.ready; assert.equal((await s.call("GET", "/api/state")).status, 401); } finally { await s.stop(); }
+});
+
+test("Settings opens the desk to the network with a password, changes it, and closes it again", async () => {
+  const s = await start({});
+  const lan = Object.values(os.networkInterfaces()).flat().find((a) => a.family === "IPv4" && !a.internal)?.address;
+  const reachable = () => new Promise((resolve) => http.get({ host: lan, port: s.port, path: "/api/state", timeout: 1000 }, (r) => { r.resume(); resolve(r.statusCode); }).on("error", () => resolve(null)).on("timeout", function () { this.destroy(); }));
+  const until = async (fn) => { for (let i = 0; i < 40; i++) { try { if (await fn()) return; } catch {} await new Promise((ok) => setTimeout(ok, 100)); } assert.fail(s.log()); };
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    if (lan) assert.equal(await reachable(), null);
+    assert.equal((await s.call("POST", "/api/access", { body: { network: true } })).status, 400, "not without a password");
+    assert.equal((await s.call("POST", "/api/access", { body: { network: true, password: PASSWORD }, headers: { Origin: "https://evil.example" } })).status, 403);
+    let r = await s.call("POST", "/api/access", { body: { network: true, password: PASSWORD } });
+    assert.equal(r.status, 200, r.text);
+    let cookie = r.cookies[0].split(";")[0];
+    await until(async () => (await s.call("GET", "/api/settings", { cookie })).json.server.access.localOnly === false);
+    assert.equal((await s.call("GET", "/api/state")).status, 401, "this computer logs in too");
+    if (lan) assert.equal(await reachable(), 401);
+
+    // A new password needs the current one, and logs the others out.
+    assert.equal((await s.call("POST", "/api/access", { body: { password: "another long password", current: "nope" }, cookie })).status, 403);
+    await new Promise((ok) => setTimeout(ok, 1100));
+    r = await s.call("POST", "/api/access", { body: { password: "another long password", current: PASSWORD }, cookie });
+    assert.equal(r.status, 200, r.text);
+    assert.equal((await s.call("GET", "/api/state", { cookie })).status, 401);
+    cookie = r.cookies[0].split(";")[0];
+
+    assert.equal((await s.call("POST", "/api/access", { body: { network: false }, cookie })).status, 200);
+    await until(async () => (await s.call("GET", "/api/settings", { cookie })).json.server.access.localOnly === true);
+    if (lan) assert.equal(await reachable(), null);
+    assert.equal((await s.call("GET", "/api/state")).status, 401, "the password stays");
+  } finally { await s.stop(); }
+});
+
+test("what config.json or the environment says about access can't be changed in the browser", async () => {
+  const s = await start({ HOST: "127.0.0.1", FEEDBACKKEEPER_PASSWORD_HASH: HASH });
+  try {
+    assert.equal((await s.ready).ok, true, s.log());
+    const cookie = (await s.call("POST", "/api/login", { body: { password: PASSWORD } })).cookies[0].split(";")[0];
+    let r = await s.call("POST", "/api/access", { body: { network: true }, cookie });
+    assert.equal(r.status, 409);
+    assert.match(r.json.error, /set in HOST/);
+    r = await s.call("POST", "/api/access", { body: { password: "another long password", current: PASSWORD }, cookie });
+    assert.match(r.json.error, /set in FEEDBACKKEEPER_PASSWORD_HASH/);
+  } finally { await s.stop(); }
 });
 
 test("with a password: log in, use the desk, log out", async () => {
