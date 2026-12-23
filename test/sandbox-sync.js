@@ -8,9 +8,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DATA } from "../lib/config.js"; // data/, or wherever this desk keeps it
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const DATA = path.join(ROOT, "data");
 const SANDBOX = path.join(ROOT, "sandbox");
 
 const args = process.argv.slice(2);
