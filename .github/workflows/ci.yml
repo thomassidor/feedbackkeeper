@@ -1,5 +1,6 @@
 name: CI
 
+# Macs are tested at night, in nightly.yml.
 on:
   push:
     branches: [main]
@@ -21,18 +22,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
-      - run: npm ci
-      - run: npm test
-
-  # After a merge only: GitHub's Mac runners are often full, and a pull request would wait for one in vain.
-  mac:
-    if: github.event_name == 'push'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
       - run: npm ci
       - run: npm test
 
