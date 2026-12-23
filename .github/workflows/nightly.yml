@@ -1,0 +1,60 @@
+name: Nightly
+
+# The tests on a Mac, once a night and by hand. Not in ci.yml: GitHub often has no Mac free, gives up after a quarter
+# of an hour and calls the job cancelled, which made main red with nothing wrong.
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      # The limit is on the step: tests that hang then count as failed. On the job, it would be cancelled.
+      - run: npm test
+        timeout-minutes: 10
+
+  # A failed test opens an issue, or adds a comment to the open one. No Mac tonight is no failure: the next night tries
+  # again, and only seven nights in a row without a passed run open an issue.
+  report:
+    needs: mac
+    if: always() && needs.mac.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Open an issue, or comment on the open one
+        run: |
+          # The job's own conclusion: a run that found no machine is called a failure as a whole.
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length')
+          missed=$(gh run list --workflow nightly.yml --event schedule --limit 7 --json conclusion \
+            --jq 'length == 7 and all(.conclusion != "success")')
+          if [ "$failed" -gt 0 ]; then
+            title='The nightly tests failed on a Mac'
+            what='The tests failed on a Mac'
+          elif [ "$missed" = true ]; then
+            title='The tests have not passed on a Mac for a week'
+            what='Seven nights without a passed run, and no Mac was found this time'
+          else
+            echo '::notice::No Mac was found in time, or the run was cancelled. The next night tries again.'
+            exit 0
+          fi
+          body="$what: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID, commit $GITHUB_SHA."
+          open=$(TITLE="$title" gh issue list --state open --limit 100 --json number,title \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"
+          else gh issue create --title "$title" --body "$body"; fi
