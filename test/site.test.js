@@ -2,6 +2,7 @@
 // exist, and it loads nothing from other sites. Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -46,4 +47,42 @@ test("the website builds, and everything it uses and links to exists", async () 
     assert.match(m[0], /alt="[^"]{10,}"/, m[0]);
   }
   fs.rmSync(OUT, { recursive: true, force: true });
+});
+
+test("the deploy command runs only when nothing else was asked for", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-deploy-"));
+  const marker = path.join(dir, "deployed.txt"), script = path.join(dir, "deploy.cjs");
+  fs.writeFileSync(script, `require("node:fs").writeFileSync(${JSON.stringify(marker)}, process.argv[2]);`);
+  const env = { ...process.env, FEEDBACKKEEPER_LOCAL_ENV: path.join(dir, "none.env"),
+    FEEDBACKKEEPER_WEBSITE_URL: "https://feedbackkeeper.example.com/", FEEDBACKKEEPER_WEBSITE_DEPLOY: `"${process.execPath}" "${script}" {dir}` };
+  delete env.npm_config_dry_run;
+  const run = (args, more) => spawnSync(process.execPath, [path.join(ROOT, "website", "deploy.js"), ...args], { env: { ...env, ...more }, encoding: "utf8" });
+  const deployed = () => fs.existsSync(marker);
+  try {
+    const help = run(["--help"]);
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, /--dry-run/);
+    assert.equal(deployed(), false, "--help deploys nothing");
+
+    for (const args of [["--dryrun"], ["--dry-run", "--force"], ["now"]]) {
+      const r = run(args);
+      assert.equal(r.status, 2, args.join(" "));
+      assert.match(r.stderr, /Nothing was deployed/);
+      assert.equal(deployed(), false, `${args.join(" ")} deploys nothing`);
+    }
+
+    // The second is `npm run deploy:website --dry-run`, without the "--".
+    for (const r of [run(["--dry-run"]), run([], { npm_config_dry_run: "true" })]) {
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /Would run: /);
+      assert.equal(deployed(), false, "a dry run deploys nothing");
+    }
+
+    const real = run([]);
+    assert.equal(real.status, 0, real.stderr);
+    assert.equal(fs.readFileSync(marker, "utf8"), path.join(ROOT, "website", "_site"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(path.join(ROOT, "website", "_site"), { recursive: true, force: true });
+  }
 });
