@@ -6,6 +6,18 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
+- **A login ends a year after it began,** also when it's used every day. Until now it was renewed for as long as it
+  was used, so a stolen cookie that was kept in use never ended. Otherwise a login still lasts 30 days from when it
+  was last used, and logging in again starts a new year. The update logs nobody out: for a login from before, the
+  year counts from when it was last renewed. A desk without a password isn't affected.
+- **On Windows, a command in `config.json` that's only a name is looked for on `PATH` only,** no longer in the desk's
+  own folder first, where a file by that name may be anyone's. One that is there needs its path:
+  `"command": ".\\tool"` instead of `"command": "tool"`.
+- keeperkit 0.11.0. `npm start` installs it by itself; with Docker, `docker compose up -d --build`.
+- Going back to 0.8.0 works, but logs out every browser whose login 0.9.0 has renewed.
+
 ## [0.8.0] - 2026-12-23
 
 - **Setting up a new desk takes 7 steps instead of 13,** and [SETUP.md](SETUP.md) goes through them one by one, with
@@ -204,7 +216,8 @@ The first public version.
 - **`npm run demo`**: the desk with made-up projects and feedback, no network and no Claude.
 - Docker image and `compose.yaml`; a one-page website in `website/`.
 
-[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/thomassidor/feedbackkeeper/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/thomassidor/feedbackkeeper/compare/v0.5.2...v0.6.0
