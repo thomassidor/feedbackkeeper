@@ -79,10 +79,12 @@ test("the real package-lock.json names keeperkit's version, and npm start, sync,
 
 // An npm that writes down how it was called and fails, so start.bat stops there instead of starting a desk.
 test("start.bat runs npm install when keeperkit is missing or another version", { skip: process.platform !== "win32" && "Windows only" }, (t) => {
+  // As after a double-click: npm test's own npm isn't named in the environment.
+  const { npm_execpath, ...env } = process.env;
   for (const installed of [undefined, "1.2.2"]) {
     const { dir, write } = desk(t, { needed: "1.2.3", installed });
     write("npm.cmd", "@echo off\r\necho %* > npm-called.txt\r\nexit /b 1\r\n");
-    const r = spawnSync("cmd.exe", ["/d", "/c", path.join(dir, "start.bat")], { cwd: dir, encoding: "utf8", input: "\r\n", timeout: 30000 });
+    const r = spawnSync("cmd.exe", ["/d", "/c", path.join(dir, "start.bat")], { cwd: dir, encoding: "utf8", input: "\r\n", timeout: 30000, env });
     assert.match(fs.readFileSync(path.join(dir, "npm-called.txt"), "utf8"), /^install /, r.stdout + r.stderr);
     assert.match(r.stderr, /npm install failed/);
     assert.equal(r.status, 1);
