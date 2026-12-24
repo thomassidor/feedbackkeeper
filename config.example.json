@@ -10,5 +10,6 @@
   "claude": { "command": "claude", "model": "sonnet", "configDir": "" },
   "codex": { "command": "codex", "model": "", "configDir": "" },
   "gemini": { "command": "gemini", "model": "" },
-  "agentCommand": { "command": "", "args": [], "name": "" }
+  "agentCommand": { "command": "", "args": [], "name": "" },
+  "taskList": { "command": "", "args": [], "name": "" }
 }

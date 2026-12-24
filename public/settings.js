@@ -317,6 +317,7 @@ function handoffCard() {
         ${radio("none", "<b>None</b>: you work from your own notes. The queue, the hand-off marks and <b>Open</b> are hidden; a ticket's brief can still be copied or downloaded.")}
       </fieldset>
       <label>Its name<input class="inp" name="name" maxlength="40" autocomplete="off" value="${esc(h.own)}" placeholder="e.g. Codex"><small>For another agent: shown on the buttons, as in "Copy for Codex".</small></label>
+      ${h.taskList ? `<p class="muted wide">Tickets can also be sent to <b>${esc(h.taskList)}</b>, with the command in <span class="mono">config.json</span>${h.target === "none" ? ", once this isn't None" : ""}.</p>` : ""}
       <div class="row2 wide"><button class="btn primary">Save</button></div>
     </form>
   </article>`;

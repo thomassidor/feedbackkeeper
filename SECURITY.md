@@ -23,7 +23,8 @@ It assumes:
   sources, and run a sync, which runs the triage agent's CLI (Claude Code, Codex, Gemini CLI or your own
   command) on the desk's computer with your login. Which agent runs can be picked in the browser;
   the commands themselves can only be set in `config.json`. They can also set webhooks, so the
-  desk posts to any address they choose.
+  desk posts to any address they choose. With a task list set (`taskList` in `config.json`), they can
+  run its command with the ids of tickets, whose text they can edit; nothing else of it is theirs to choose.
 
 ## How it protects itself
 

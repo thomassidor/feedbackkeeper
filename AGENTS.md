@@ -20,6 +20,7 @@ browser JavaScript, with one dependency: [keeperkit](https://github.com/thomassi
 | `lib/sources/` | One file per source type; `index.js` is the registry (`SOURCE_TYPES`, `sourceFromUrl`) |
 | `lib/sync.js` | One sync: fetch every source, triage what's new, download images, tell the webhooks |
 | `lib/schedule.js` | Automatic sync: when the next one is due, and the server's timer |
+| `lib/tasks.js` | A task list of your own: sending tickets to its command (`taskList` in `config.json`), and the task a ticket shows |
 | `lib/notify.js` | Webhooks: what a sync brought, in each format (JSON, Slack, Discord, ntfy) |
 | `lib/triage.js` | The prompt, the JSON Schema the agent answers in, and merging the answer into tickets |
 | `lib/agents.js` | The agents that can triage (`AGENTS`): what the desk says about each; running them is keeperkit's (`keeperkit/llm`) |
@@ -56,7 +57,8 @@ npm run demo                      # see a UI change on made-up data: http://loca
 - **Your edits win over the agent's**: notes, the queue and hand-offs are never changed by a sync;
   a type, status or release set by hand is locked, and the agent can only suggest a change to it.
 - **Tokens and the agents' commands stay out of the browser**: they're only in `config.json` or the
-  environment, never in `data/` and never settable through the API.
+  environment, never in `data/` and never settable through the API. The same goes for the task list's
+  command: a request to send tickets chooses the tickets and nothing else.
 - **Nothing from a feedback message runs or pings anyone**: titles and text reach webhooks escaped for
   their format (no Slack `<!channel>`, no Discord mentions). A webhook that fails is logged; it never
   stops a sync.
