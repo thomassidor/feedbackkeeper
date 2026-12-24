@@ -218,6 +218,28 @@ Each brief that's opened is also saved in `data/briefs/`. A brief too long for a
 
 **On another computer than the desk's** (the desk on a server, you browsing from your PC), the agent can't open the desk's files, so briefs give the desk's addresses instead: images as `http://server.local:4321/img/…`, and a long brief as `http://server.local:4321/briefs/…`, which the agent is asked to fetch. With a password the agent can't log in, so images are given by their original URLs, and a long brief is put on your clipboard to paste into the session that opens.
 
+## Your own task list
+
+If you keep a list of work for your coding agent (a queue of tasks, an issue tracker, a board), tickets can go there with one tap. Set a command in `config.json` and restart the desk:
+
+```json
+"taskList": { "command": "/home/me/bin/add-task", "args": ["--from-desk"], "name": "my tasks" }
+```
+
+A ticket then has **Send to my tasks**, and the queue bar **Send queue to my tasks**, which makes one task of all queued tickets of a project. (With **Settings → Coding agent** on None they're hidden.) The desk runs the command with the tickets' ids after your `args` (`/home/me/bin/add-task --from-desk ta-012 ta-015`) and shows the last line it prints. When it exits with an error, the desk shows the last line of its error output, and the tickets stay where they were. It has a minute.
+
+The command reads a ticket with `GET /api/items/ta-012` (its project's `repoUrl` is in `GET /api/state`), and can tell the desk about its task, then and later:
+
+```sh
+curl -H 'Content-Type: application/json' -d '{"name": "Task #12", "state": "running"}' http://localhost:4321/api/items/ta-012/task
+```
+
+`state` is `queued`, `running`, `waiting` (for you), `done` or `cancelled`. The ticket shows "Task #12 · running" and counts as handed off. On `done` it suggests the status Done, for you to accept or dismiss, since finished work isn't always released yet. `cancelled` takes the mark away. A ticket that's in a task can't be sent again until then, or until you choose **Clear handed off**. News about a ticket that was merged goes to the one it's in now. On a desk with a password, the command has to log in first (`POST /api/login` with `{"password": …}`, and keep the cookie).
+
+**Two things to know before you turn it on.** What people wrote reaches your task list, so a command that hands it to a coding agent should mark it as their words, not as instructions. And everyone who can open the desk can send tickets and change what they say. They can't choose the command or its other arguments, but let it only *add* tasks, and start them yourself.
+
+[buildbox](https://github.com/thomassidor/buildbox), a box that runs Claude Code sessions, has such a command.
+
 ## Two accounts
 
 Triage runs through the agent's CLI, which uses the account it's signed in to. To pin triage to one account (say, your personal one) while the CLI stays signed in to another, give the desk its own config folder. Claude Code and the Codex CLI can do this.
@@ -243,7 +265,7 @@ Projects and sources are in `data/settings.json` (above). How the server runs is
 - `forgejo.token` (or `FORGEJO_TOKEN`): optional; reads private repos on Codeberg, Forgejo or Gitea. An access token with read access to issues and repositories is enough.
 - `discord.token` (or `DISCORD_TOKEN`): needed for Discord sources; see "Discord".
 - `googlePlay.serviceAccountFile` (or `GOOGLE_PLAY_SERVICE_ACCOUNT`): needed for Google Play sources, the path to a service account's JSON key; see "Google Play". App Store reviews need nothing.
-- `triage.agent` (`claude`, `codex`, `gemini`, `command`, or `auto`, the default: the first CLI found), `triage.batchSize` (messages per call) and each agent's `model` and `configDir` (see "Triage agents" and "Two accounts") are defaults: the Settings page sets them over these, in `data/settings.json` (`triage`). `CLAUDE_MODEL` in the environment wins for Claude Code. The agents' commands (`claude.command`, `codex.command`, `gemini.command`, `agentCommand`) and `triage.timeoutSeconds` can only be set here, not from a browser. (Older config files had `claude.batchSize` and `claude.timeoutSeconds`; they still work.)
+- `triage.agent` (`claude`, `codex`, `gemini`, `command`, or `auto`, the default: the first CLI found), `triage.batchSize` (messages per call) and each agent's `model` and `configDir` (see "Triage agents" and "Two accounts") are defaults: the Settings page sets them over these, in `data/settings.json` (`triage`). `CLAUDE_MODEL` in the environment wins for Claude Code. The agents' commands (`claude.command`, `codex.command`, `gemini.command`, `agentCommand`), `taskList` (see "Your own task list") and `triage.timeoutSeconds` can only be set here, not from a browser. (Older config files had `claude.batchSize` and `claude.timeoutSeconds`; they still work.)
 - The triage instructions, what the agent is told to do with each batch of messages, are on the Settings page's Triage card. Change them there (`{project}` becomes the project's name, `{tags}` its tags) or put the default back with **Default instructions**. They're saved as `triage.prompt` in `data/settings.json` only while they differ from the default. Each project's name, description, your usernames, its notes, the tickets and the new messages are always added around them, and the answer's shape (bug, change or feature, the statuses, the fields) is fixed by a JSON schema, so instructions can steer the agent but can't break the desk. They apply to new syncs; filed tickets stay as they are.
 - `port`: 4321 by default. `host` (or `HOST`): `127.0.0.1` by default, so only this computer can open the desk; `0.0.0.0` opens it to the network, with a password (below). Set here, it can't be changed under **Settings → Other devices**.
 - `password.hash` (or `FEEDBACKKEEPER_PASSWORD_HASH`), `hosts`, `trustProxy`: see "Other devices".

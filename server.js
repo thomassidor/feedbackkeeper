@@ -8,6 +8,7 @@ import { PROJECTS, projectById } from "./lib/settings.js";
 import { store } from "./lib/store.js";
 import { kindOf, SOURCE_TYPES } from "./lib/sources/index.js";
 import { localFile } from "./lib/images.js";
+import { sendTickets, setTask, taskList } from "./lib/tasks.js";
 import { mergeTickets, moveMessage } from "./lib/tickets.js";
 import { job, startFill, startSync, addPasted, pendingCount } from "./lib/sync.js";
 import { agentChecks, checkSource, deleteProject, handoffSettings, saveHandoff, saveProject, saveTriage, settingsView } from "./lib/admin.js";
@@ -86,9 +87,15 @@ async function api(req, res, url) {
         sources: p.sources.map((s) => ({ id: s.id, type: s.type, kind: kindOf(s.type), enabled: s.enabled !== false,
           ...SOURCE_TYPES[s.type].describe(s, store.db.sources[p.id]?.[s.id]) })) })),
       config: { dataDir: DATA, imagesDir: IMAGES, model: triageSettings().model, agent: demo.on ? "The stand-in" : agentName(triageSettings()), demo: demo.on,
-        needsLogin: auth.needsLogin(), handoff: handoffSettings(), autoSync: autoSyncStatus() },
+        needsLogin: auth.needsLogin(), handoff: handoffSettings(), taskList: taskList(), autoSync: autoSyncStatus() },
     });
   }
+
+  // From a task list of your own: which task a ticket is in, and how that goes. Before the ticket is looked up, as it
+  // may have been merged into another since.
+  if (parts[1] === "items" && parts[2] && parts[3] === "task" && m === "POST") return send(res, 200, withImages(setTask(parts[2], await json(req))));
+  // And to it: runs the command in config.json with these tickets' ids.
+  if (parts[1] === "tasks" && m === "POST") return send(res, 200, await sendTickets((await json(req)).ids));
 
   if (parts[1] === "items" && parts[2]) {
     const item = store.db.items[parts[2]];
@@ -106,6 +113,7 @@ async function api(req, res, url) {
           continue;
         }
         item[k] = v;
+        if (k === "handedOffAt" && !v) delete item.handoff;
         if (k === "type" || k === "status") item.locked = [...new Set([...(item.locked || []), k])];
         if (k === "status" && item.suggestion) { delete item.suggestion.status; if (!item.suggestion.release) delete item.suggestion; }
       }

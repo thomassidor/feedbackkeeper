@@ -102,6 +102,10 @@ const hand = () => cfg?.handoff || { target: "claude", name: "Claude Code" };
 const handOff = () => hand().target === "none";
 const canOpen = () => hand().target !== "other" && !handOff();
 const handShort = () => (hand().target === "claude" ? "Claude" : hand().name);
+// A task list of your own (config.json, "taskList"), or none: tickets can be sent to it.
+const tasksTo = () => (handOff() ? null : cfg?.taskList);
+const TASK_STATES = { queued: "queued", running: "running", waiting: "waiting for you", done: "done" };
+const taskOf = (it) => (it.handoff ? `${it.handoff.name} · ${TASK_STATES[it.handoff.state] || it.handoff.state}` : "");
 const triager = () => cfg?.agent || "Claude";
 // Opened from another computer than the desk's, the agent can't read the desk's files: briefs link to the desk's
 // copies instead, unless it has a password (the agent can't log in), and then only to the originals.
@@ -239,7 +243,7 @@ function renderList() {
           ${asked(it) > 1 ? `<span class="flag" title="${asked(it)} people asked for this${it.votes ? `, ${it.votes} of them with a 👍` : ""}">${asked(it)} asked</span>` : ""}
           ${it.notes?.trim() ? `<span class="flag">✎ notes</span>` : ""}
           ${it.queued && !handOff() ? `<span class="flag">● queued</span>` : ""}
-          ${it.handedOffAt && !handOff() ? `<span class="flag" style="color:var(--ok)">↗ handed off</span>` : ""}
+          ${it.handoff ? `<span class="flag" style="color:var(--ok)">↗ ${esc(taskOf(it))}</span>` : it.handedOffAt && !handOff() ? `<span class="flag" style="color:var(--ok)">↗ handed off</span>` : ""}
         </div>
       </div>
     </li>`).join("");
@@ -294,6 +298,10 @@ function renderHeader() {
   $("#openQueue").hidden = !canOpen();
   $("#openQueue").textContent = `Open queue in ${handShort()}`;
   $("#openQueue").title = `Start a new ${hand().name} session with all queued tickets as one brief`;
+  $("#sendQueue").hidden = !tasksTo();
+  $("#sendQueue").textContent = `Send queue to ${tasksTo()?.name || ""}`;
+  $("#sendQueue").title = "Makes one task of all queued tickets";
+  $("#sendQueue").classList.toggle("primary", !canOpen());
   $("#copyQueue").title = `Copy all queued tickets as one brief for ${hand().name}`;
   const nextAt = (job?.autoSync || cfg?.autoSync)?.nextAt;
   $("#syncBtn").title = `Fetch new feedback from every source, then triage it with ${triager()}${nextAt ? `. Next automatic sync: ${new Date(nextAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`;
@@ -335,7 +343,7 @@ async function renderDetail(force) {
         <span class="mono" style="color:var(--faint)">${esc(it.id)}</span>
         <button class="linkbtn" id="mergeBtn" title="This ticket is a duplicate: move its messages, images, tags and notes into another ticket">Merge into…</button>
       </div>
-      ${it.suggestion ? `<div class="suggest"><span>${esc(triager())} suggests ${[it.suggestion.status && `<b>${esc(STATUSES[it.suggestion.status])}</b>`, it.suggestion.release && `release <b>${esc(it.suggestion.release)}</b>`].filter(Boolean).join(" and ")}${it.suggestion.reason ? ": " + esc(it.suggestion.reason) : ""}</span>
+      ${it.suggestion ? `<div class="suggest"><span>${esc(it.suggestion.by || triager())} suggests ${[it.suggestion.status && `<b>${esc(STATUSES[it.suggestion.status])}</b>`, it.suggestion.release && `release <b>${esc(it.suggestion.release)}</b>`].filter(Boolean).join(" and ")}${it.suggestion.reason ? ": " + esc(it.suggestion.reason) : ""}</span>
         <button class="btn" data-sugg="1">Accept</button><button class="linkbtn" data-sugg="0">Dismiss</button></div>` : ""}
       <h2>${esc(it.title)}</h2>
       <div class="tags">${tagsHtml(it)}</div>
@@ -344,7 +352,7 @@ async function renderDetail(force) {
 
     <section class="blk"><h3>${handOff() ? "Your notes" : `Your notes for ${esc(hand().name)}`}</h3>
       <textarea class="notes" id="notes" data-id="${esc(it.id)}" placeholder="Decisions, constraints, the approach you want, what to leave alone…"></textarea>
-      <div class="savehint" id="savehint">${it.handedOffAt && !handOff() ? "Handed off " + new Date(it.handedOffAt).toLocaleString() : ""}</div>
+      <div class="savehint" id="savehint">${it.handedOffAt && (it.handoff || !handOff()) ? "Handed off " + new Date(it.handedOffAt).toLocaleString() + (it.handoff ? `: ${esc(taskOf(it))}` : "") : ""}</div>
     </section>
 
     <section class="blk"><h3>What users reported</h3><p>${esc(it.summary)}</p></section>
@@ -374,7 +382,8 @@ async function renderDetail(force) {
 
     <div class="actions">
       ${canOpen() ? `<button class="btn primary" id="openOne" title="Start a new ${esc(hand().name)} session${hand().target === "claude" && projectOf(it).repoPath ? " in " + esc(projectOf(it).repoPath) : ""} with this brief typed in">Open in ${esc(hand().name)}</button>` : ""}
-      <button class="btn${canOpen() || handOff() ? "" : " primary"}" id="copyOne">${handOff() ? "Copy brief" : `Copy for ${esc(hand().name)}`}</button>
+      ${tasksTo() && !it.handoff ? `<button class="btn${canOpen() ? "" : " primary"}" id="sendOne" title="Makes a task of this ticket">Send to ${esc(tasksTo().name)}</button>` : ""}
+      <button class="btn${canOpen() || handOff() || (tasksTo() && !it.handoff) ? "" : " primary"}" id="copyOne">${handOff() ? "Copy brief" : `Copy for ${esc(hand().name)}`}</button>
       <button class="btn" id="dlOne">Download .md</button>
       ${handOff() ? "" : `<button class="btn" id="queueOne">${it.queued ? "Remove from queue" : "Add to queue"}</button>
       <button class="btn" id="markOne">${it.handedOffAt ? "Clear handed off" : "Mark handed off"}</button>`}
@@ -649,6 +658,16 @@ async function flushNotes() {
   try { await patch(id, { notes: val }); if ($("#notes")?.dataset.id === id) $("#savehint").textContent = "Saved"; }
   catch (e) { toast("Couldn't save notes: " + e.message); }
 }
+// Sends tickets to your own task list, as one task. The desk marks them when it took them.
+async function sendTo(ids, button) {
+  button.disabled = true;
+  try {
+    const r = await api("/api/tasks", { method: "POST", body: JSON.stringify({ ids }) });
+    toast(r.message);
+  } finally { button.disabled = false; }
+  ids.forEach((id) => details.delete(id));
+  await load();
+}
 const queued = () => scoped().filter((i) => i.queued).sort((a, b) => (TRANK[a.type] - TRANK[b.type]) || (sortKey(a) - sortKey(b)));
 async function queuedDetails() { const out = []; for (const q of queued()) out.push({ ...(await detailOf(q.id)), ...q, posts: (await detailOf(q.id)).posts }); return out; }
 
@@ -690,6 +709,12 @@ document.addEventListener("click", async (e) => {
         const ids = [...new Set(queued().map((it) => it.project))];
         if (ids.length > 1) { toast(`The queue has tickets from ${ids.map((id) => projectById(id).name).join(" and ")}. Pick one project at the top, then open its queue.`); break; }
         await flushNotes(); await openInAgent(`${ids[0]}-handoff-${new Date().toISOString().slice(0, 10)}`, briefMd(await queuedDetails()), ids[0]); break;
+      }
+      case "sendOne": await flushNotes(); await sendTo([it.id], b); break;
+      case "sendQueue": {
+        const list = queued(), ids = [...new Set(list.map((q) => q.project))];
+        if (ids.length > 1) { toast(`The queue has tickets from ${ids.map((id) => projectById(id).name).join(" and ")}. Pick one project at the top, then send its queue.`); break; }
+        await flushNotes(); await sendTo(list.map((q) => q.id), b); break;
       }
       case "copyOne": await flushNotes(); await copy(handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts })); break;
       case "dlOne": await flushNotes(); download(`${it.id}-${it.type}.md`, handoffMd({ ...(await detailOf(it.id)), ...items.get(it.id), posts: (await detailOf(it.id)).posts })); break;

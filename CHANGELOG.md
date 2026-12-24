@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Send tickets to a task list of your own.** With a command in `config.json` (`taskList`), a ticket has a button that
+  sends it there, and the queue one that makes one task of all of it. Only the command's owner chooses what runs: the
+  desk gives it the tickets' ids. Off until you set it. [README](README.md#your-own-task-list).
+- **A ticket shows the task it went into** ("Task #12 · running") when the task list tells the desk, and suggests Done
+  when the task is done.
 - **[SETUP.md](SETUP.md#keep-your-data-outside-the-code) says how to keep `data` and `config.json` outside the code
   folder,** so an update can replace all of it, and why to use one copy of the desk at a time.
 - `npm run sync:sandbox` copies the data from where the desk keeps it, also when that isn't `data/` in its folder.
