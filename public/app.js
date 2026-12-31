@@ -6,7 +6,6 @@ const CLOSED = new Set(["done", "wont_do"]);
 const RANK = { open: 0, needs_info: 1, planned: 2, upstream: 3, done: 4, wont_do: 5 };
 const TRANK = { bug: 0, change: 1, feature: 2 };
 const SRC_LABEL = { discourse: "Forum", github: "GitHub", gitlab: "GitLab", forgejo: "Forgejo", appstore: "App Store", googleplay: "Google Play", discord: "Discord", pasted: "Pasted" };
-// Posts and tickets from before version 3 name their source by id; these were the ids then.
 
 let items = new Map(), cfg = {}, job = {}, pending = 0, projects = [], merged = {};
 let projectFilter = "all";             // "all" or a project id: scopes the list, releases, queue and header
@@ -21,7 +20,7 @@ let fresh = { created: new Set(), updated: new Set() };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-try { const v = localStorage.getItem("fk.showClosed") || localStorage.getItem("fd.showClosed"); if (v) $("#showClosed").checked = v === "1"; } catch {}
+try { const v = localStorage.getItem("fk.showClosed"); if (v) $("#showClosed").checked = v === "1"; } catch {}
 
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2600); }
 
@@ -618,8 +617,8 @@ function download(name, text) {
   a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-// navigator.clipboard only exists in secure contexts (https or localhost); the desk is served over plain
-// http from the NAS, so fall back to the older execCommand copy, which still works there.
+// navigator.clipboard only exists in secure contexts (https or localhost); a desk opened from another
+// device is usually plain http, so fall back to the older execCommand copy, which still works there.
 function legacyCopy(text) {
   const ta = document.createElement("textarea");
   ta.value = text; ta.setAttribute("readonly", "");

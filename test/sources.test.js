@@ -285,7 +285,7 @@ test("the settings API adds, checks, edits and protects projects", async () => {
     r = await srv.call("PUT", "/api/settings/triage", { model: "opus", prompt: "" });
     assert.equal(r.body.triage.prompt, "", "an empty box means the default");
 
-    // A project's notes for Claude are saved with it.
+    // A project's notes for the agent are saved with it.
     r = await srv.call("PUT", "/api/projects/shop", { ...shop, sources: [shop.sources[0]], notes: "  Checkout means the web shop's.  " });
     assert.equal(r.body.projects.find((p) => p.id === "shop").notes, "Checkout means the web shop's.");
     // The old address still works, for scripts written against it.

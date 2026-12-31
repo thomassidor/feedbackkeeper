@@ -1,8 +1,8 @@
 // The demo's made-up world: one developer (Mira) with three apps, the feedback people left on a forum, on
-// GitHub and on GitLab, and how Claude would triage each message. Every name, address and post is invented;
+// GitHub and on GitLab, and how an agent would triage each message. Every name, address and post is invented;
 // the addresses are on example.com, which can't belong to anyone. Used by scripts/demo.js and demo/claude.js.
 //
-// A message's `t` says what the demo's stand-in for Claude does with it:
+// A message's `t` says what the demo's stand-in for the agent does with it:
 //   { create: {...ticket} , gist }   files it as a new ticket
 //   { follow: true, gist, status?, statusReason?, threadStatus? }   adds it to the ticket it replies to
 //   { joins: "a ticket's title", gist }   adds it to that ticket (a store review replies to nothing)
