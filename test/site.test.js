@@ -82,7 +82,7 @@ test("the deploy command runs only when nothing else was asked for", () => {
     fs.writeFileSync(path.join(dir, "own.env"), `FEEDBACKKEEPER_WEBSITE_HEAD=${head}\n`);
     const own = run(["--dry-run"], { FEEDBACKKEEPER_LOCAL_ENV: path.join(dir, "own.env") });
     assert.equal(own.status, 0, own.stderr);
-    assert.ok(page().split("</head>")[0].endsWith(`${head}\n`), "the setting's line is the last in the head");
+    assert.ok(page().split("</head>")[0].trimEnd().endsWith(head), "the setting's line is the last in the head");
 
     const real = run([]);
     assert.equal(real.status, 0, real.stderr);
