@@ -9,15 +9,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// The page's one script: page-view counts, served by the host from the site's own address (tallykeeper), not a repo file.
-const ANALYTICS = '<script defer src="/_tk/script.js" data-outbound data-downloads></script>';
 
 test("the website builds, and everything it uses and links to exists", async () => {
   const { buildSite, OUT } = await import("../website/build.js");
   buildSite("https://feedbackkeeper.example.com/", { name: "Someone", url: "https://someone.example.com/" });
-  const page = fs.readFileSync(path.join(OUT, "index.html"), "utf8");
-  assert.equal(page.split(ANALYTICS).length, 2, "the analytics script is there, once");
-  const html = page.replace(ANALYTICS, "");
+  const html = fs.readFileSync(path.join(OUT, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(OUT, "site.css"), "utf8");
 
   assert.ok(!html.includes("{{"), "every placeholder is filled");
@@ -40,7 +36,7 @@ test("the website builds, and everything it uses and links to exists", async () 
   // Nothing fetched from other sites, nothing inline (a strict CSP allows only the site's own files).
   assert.equal(/<(?:script|link|img|source|iframe)\b[^>]*\b(?:src|srcset|href)="(?:https?:)?\/\//i.test(html.replace(/<link rel="canonical"[^>]*>/, "")), false);
   assert.equal(/url\(\s*["']?(?:https?:)?\/\//.test(css), false);
-  assert.equal(/<script\b|<style\b|\sstyle="|\son\w+="/i.test(html), false, "no other script, and nothing inline");
+  assert.equal(/<script\b|<style\b|\sstyle="|\son\w+="/i.test(html), false, "no script, and nothing inline");
   // Every picture says what it shows, except the marks beside the name.
   for (const m of html.matchAll(/<img\b[^>]*>/g)) {
     if (/src="mark/.test(m[0])) continue;
@@ -53,7 +49,8 @@ test("the deploy command runs only when nothing else was asked for", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedbackkeeper-deploy-"));
   const marker = path.join(dir, "deployed.txt"), script = path.join(dir, "deploy.cjs");
   fs.writeFileSync(script, `require("node:fs").writeFileSync(${JSON.stringify(marker)}, process.argv[2]);`);
-  const env = { ...process.env, FEEDBACKKEEPER_LOCAL_ENV: path.join(dir, "none.env"),
+  const { FEEDBACKKEEPER_WEBSITE_HEAD, ...outside } = process.env;
+  const env = { ...outside, FEEDBACKKEEPER_LOCAL_ENV: path.join(dir, "none.env"),
     FEEDBACKKEEPER_WEBSITE_URL: "https://feedbackkeeper.example.com/", FEEDBACKKEEPER_WEBSITE_DEPLOY: `"${process.execPath}" "${script}" {dir}` };
   delete env.npm_config_dry_run;
   const run = (args, more) => spawnSync(process.execPath, [path.join(ROOT, "website", "deploy.js"), ...args], { env: { ...env, ...more }, encoding: "utf8" });
@@ -77,6 +74,15 @@ test("the deploy command runs only when nothing else was asked for", () => {
       assert.match(r.stdout, /Would run: /);
       assert.equal(deployed(), false, "a dry run deploys nothing");
     }
+
+    const page = () => fs.readFileSync(path.join(ROOT, "website", "_site", "index.html"), "utf8");
+    assert.equal(page().includes("<script"), false, "no script unless it's asked for");
+    // The site's own line for the <head>, from the settings file, as it is ($& would mean something to replace()).
+    const head = '<script defer src="/counter.js" data-site="$&"></script>';
+    fs.writeFileSync(path.join(dir, "own.env"), `FEEDBACKKEEPER_WEBSITE_HEAD=${head}\n`);
+    const own = run(["--dry-run"], { FEEDBACKKEEPER_LOCAL_ENV: path.join(dir, "own.env") });
+    assert.equal(own.status, 0, own.stderr);
+    assert.ok(page().split("</head>")[0].trimEnd().endsWith(head), "the setting's line is the last in the head");
 
     const real = run([]);
     assert.equal(real.status, 0, real.stderr);

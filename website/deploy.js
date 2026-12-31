@@ -8,7 +8,8 @@
 //   FEEDBACKKEEPER_WEBSITE_DEPLOY=rsync -a --delete {dir}/ www@example.com:/srv/feedbackkeeper/
 //
 // {dir} becomes the built folder. FEEDBACKKEEPER_WEBSITE_AUTHOR_NAME and _AUTHOR_URL, if set, put who made the
-// site in the footer. --dry-run builds it and prints the command.
+// site in the footer; FEEDBACKKEEPER_WEBSITE_HEAD is HTML for the page's <head>, on one line.
+// --dry-run builds it and prints the command.
 // Any other argument stops it: a mistyped one must not put the site live.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -47,7 +48,7 @@ const url = new URL(setting("FEEDBACKKEEPER_WEBSITE_URL")).href;
 const template = setting("FEEDBACKKEEPER_WEBSITE_DEPLOY");
 if (!template.includes("{dir}")) { console.error("FEEDBACKKEEPER_WEBSITE_DEPLOY needs {dir} where the folder goes."); process.exit(2); }
 const name = optional("FEEDBACKKEEPER_WEBSITE_AUTHOR_NAME"), authorUrl = optional("FEEDBACKKEEPER_WEBSITE_AUTHOR_URL");
-const dir = buildSite(url, name && authorUrl ? { name, url: new URL(authorUrl).href } : undefined);
+const dir = buildSite(url, name && authorUrl ? { name, url: new URL(authorUrl).href } : undefined, optional("FEEDBACKKEEPER_WEBSITE_HEAD"));
 const command = template.replaceAll("{dir}", `"${dir}"`);
 console.log(`Built the website for ${url}`);
 if (dryRun) { console.log(`Would run: ${command}`); process.exit(0); }

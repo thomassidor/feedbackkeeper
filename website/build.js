@@ -34,13 +34,15 @@ export const FILES = {
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-// url: the site's address, ending in /. author: { name, url } for the footer, or nothing.
-export function buildSite(url, author) {
+// url: the site's address, ending in /. author: { name, url } for the footer, or nothing. head: HTML of your own for the
+// page's <head> (a page-view counter's script, say), put in as it is, or nothing.
+export function buildSite(url, author, head) {
   if (!/^https?:\/\/.+\/$/.test(url)) throw new Error(`The address must be http(s) and end in "/": ${url}`);
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   const by = author ? ` Made by <a href="${esc(author.url)}">${esc(author.name)}</a>.` : "";
-  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8").replaceAll("{{URL}}", esc(url)).replaceAll("{{AUTHOR}}", by);
+  const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8").replaceAll("{{URL}}", esc(url)).replaceAll("{{AUTHOR}}", by)
+    .replace("{{HEAD}}", () => (head ? `\n  ${head}` : ""));
   fs.writeFileSync(path.join(OUT, "index.html"), html);
   for (const [to, from] of Object.entries(FILES)) {
     fs.mkdirSync(path.dirname(path.join(OUT, to)), { recursive: true });

@@ -12,7 +12,7 @@ let setupAgent = null; // the one picked on a new desk's setup page
 // A desk without a project shows the setup page: the agent, the first project, and the rest folded away.
 const settingUp = () => S && !S.projects.length;
 const slug = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-// Initials of the name ("Light Keeper" → "lk"), or its first two letters.
+// Initials of the name ("My App" → "ma"), or its first two letters.
 const initials = (s) => { const w = slug(s).split("-").filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join("") : (w[0] || "").slice(0, 2)).slice(0, 8); };
 // A new source's id, from its type or kind: "forum", "github", "discussions", "play"…
 const KIND_ID = { discourse: "forum", "github-discussions": "discussions", googleplay: "play" };

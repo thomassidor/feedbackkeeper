@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- For contributors: the website has no script of its own any more. A page-view counter's line, or anything else for the
+  page's `<head>`, goes in `FEEDBACKKEEPER_WEBSITE_HEAD` ([website/README.md](website/README.md)). If you deploy a copy
+  that relied on `/_tk/script.js`, set it there.
+- The bug report form lists every kind of source, and the design page describes the desk as it is now.
+
 ## [0.10.0] - 2026-12-24
 
 - **Send tickets to a task list of your own.** With a command in `config.json` (`taskList`), a ticket has a button that

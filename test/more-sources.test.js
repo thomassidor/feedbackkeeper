@@ -178,7 +178,7 @@ test("discussions, Codeberg issues, store reviews and Discord threads are fetche
     // Codeberg: pull requests left out, attachments made absolute.
     assert.equal(msgs["shelf/forgejo:3"].images[0].url, `${new URL(svc.base).origin}/attachments/abc`);
     assert.equal(msgs["shelf/forgejo:3:31"].role, "developer");
-    // Reviews: the rating and version reach Claude; your Google Play reply counts as yours.
+    // Reviews: the rating and version reach the agent; your Google Play reply counts as yours.
     assert.match(msgs["shelf/appstore:9001"].text, /^Rating: 1 of 5 stars · version 2\.3\.0 · US App Store\n\nCrashes\n\nCrashes when I scan/);
     assert.equal(msgs["shelf/appstore:9001"].ref, "★☆☆☆☆ · v2.3.0 · US");
     assert.equal(msgs["shelf/appstore:9001"].date, "2026-12-09T15:00:00.000Z");
