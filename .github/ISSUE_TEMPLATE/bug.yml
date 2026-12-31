@@ -28,8 +28,13 @@ body:
       options:
         - Discourse topic
         - Discourse category or tag
-        - GitHub
+        - GitHub issues
+        - GitHub Discussions
         - GitLab
+        - Codeberg, Forgejo or Gitea
+        - App Store reviews
+        - Google Play reviews
+        - Discord
         - Pasted feedback
   - type: textarea
     id: what

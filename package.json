@@ -1,7 +1,7 @@
 {
   "name": "feedbackkeeper",
   "version": "0.10.0",
-  "description": "Local triage desk for feedback on your projects: reads forum topics, GitHub and GitLab issues, files them into tickets with the Claude CLI, and builds briefs for Claude Code.",
+  "description": "Local triage desk for feedback on your projects: reads forums, issue trackers, app store reviews and Discord, has a coding agent's CLI file them into tickets, and builds briefs for the coding agent you use.",
   "type": "module",
   "private": true,
   "license": "Apache-2.0",
